@@ -1,0 +1,21 @@
+# iFind — Final Documentation Correction Report (v1.3)
+
+**Revision Date:** 2026-12-14  
+**Scope:** Prompt 04 Final Documentation Correction & Consistency Audit (No implementation, no DB changes)
+
+---
+
+## Summary of Corrections Applied
+
+| # | Issue Identified | Original Location | Correction Made | Affected Documents & Sections |
+| :-: | :--- | :--- | :--- | :--- |
+| **1** | Single handover release endpoint accepted both `custodian_confirmed` and `recipient_confirmed`. | `API_SPECIFICATION.md` §2.5, `DATABASE_DESIGN.md` §2.7 | Replaced with separate JWT-authenticated endpoints (`POST /handovers/{id}/confirm-release`, `POST /handovers/{id}/confirm-receipt`, `POST /handovers/{id}/cancel`) and `handover_confirmations` table (`UNIQUE (handover_id, actor_user_id)` & `UNIQUE (handover_id, confirmation_role)`). Pathway A requires no Custodian. | `API_SPECIFICATION.md` §2.5, `DATABASE_DESIGN.md` §2.8, `FUNCTIONAL_REQUIREMENTS.md` §4, `USER_WORKFLOWS.md` §3, `TESTING_AND_ACCEPTANCE_CRITERIA.md` #1–#11 |
+| **2** | Account deletion needed explicit permanent-deletion + mandatory record-retention exception & legal-hold lifecycle. | `DATABASE_DESIGN.md`, `SECURITY_AND_PRIVACY_PLAN.md` | Specified permanent deletion of `users`, `user_identifiers`, `user_sessions`, and personal data after 7-day grace period + obligation recheck, while preserving anonymized/pseudonymized accountability records (`ON DELETE SET NULL`) and honoring `legal_holds`. | `MASTER_REQUIREMENTS_AND_PRODUCT_SPECIFICATION.md` §4, `DATABASE_DESIGN.md` §1 & §2.5, `SECURITY_AND_PRIVACY_PLAN.md` §2, `FUNCTIONAL_REQUIREMENTS.md` §1, `TESTING_AND_ACCEPTANCE_CRITERIA.md` #12–#22 |
+| **3** | Institutional verification history & email verification token lifecycle needed explicit entities/endpoints. | `DATABASE_DESIGN.md`, `API_SPECIFICATION.md` | Added `institutional_verification_applications` (distinct historical rows per reapplication) and `email_verification_tokens` (SHA-256 hash, TTL, single-use `used_at`, resend invalidation). | `DATABASE_DESIGN.md` §2.2–2.3, `API_SPECIFICATION.md` §2.1–2.2, `FUNCTIONAL_REQUIREMENTS.md` §1, `TESTING_AND_ACCEPTANCE_CRITERIA.md` #23–#32 |
+| **4** | Temporary Staff custody-transfer authorization needed a dedicated entity & 8-step enforcement. | `DATABASE_DESIGN.md`, `SECURITY_AND_PRIVACY_PLAN.md` | Added `temporary_custody_authorizations` (distinct from permanent `custodian_assignments`) and 8-step backend validation. | `DATABASE_DESIGN.md` §2.4, `API_SPECIFICATION.md` §2.3, `SECURITY_AND_PRIVACY_PLAN.md` §1, `TESTING_AND_ACCEPTANCE_CRITERIA.md` #33–#39 |
+| **5** | After-hours custody was still listed as unresolved `OD-004`. | `OPEN_DECISIONS.md`, `IMPLEMENTATION_BLOCKERS.md`, `DEVELOPMENT_ROADMAP.md`, `MASTER_REQUIREMENTS_AND_PRODUCT_SPECIFICATION.md` | Removed `OD-004` from unresolved lists; documented approved after-hours deposit facility & next-working-day collection deferral. | `MASTER_REQUIREMENTS_AND_PRODUCT_SPECIFICATION.md` §8 & §18, `OPEN_DECISIONS.md`, `IMPLEMENTATION_BLOCKERS.md`, `DEVELOPMENT_ROADMAP.md` |
+| **6** | Public reports exposed `distinguishing_features`; photo moderation & legal holds lacked explicit schema/endpoints. | `DATABASE_DESIGN.md`, `API_SPECIFICATION.md` | Excluded `distinguishing_features` from `ReportPublicOut`; added `report_images.moderation_status` + `POST /admin/report-images/{id}/moderate`; added `legal_holds` & `exchange_point_transitions`. | `DATABASE_DESIGN.md` §2.1, §2.5, §2.6; `API_SPECIFICATION.md` §2.4–2.5; `SECURITY_AND_PRIVACY_PLAN.md` §3; `TESTING_AND_ACCEPTANCE_CRITERIA.md` #40–#45 |
+| **7** | Stale Python `3.12/3.13` wording, stale `OD-011` refs, and `API_CONTRACT_CHANGE_SUMMARY.md` v1.1 WS token wording. | `ENVIRONMENT_READINESS_REPORT.md`, `DEVELOPMENT_ROADMAP.md`, `API_CONTRACT_CHANGE_SUMMARY.md` | Standardized on **Python 3.13**; removed `OD-011`; updated `API_CONTRACT_CHANGE_SUMMARY.md` to v1.3 (single-use WS ticket only). | `ENVIRONMENT_READINESS_REPORT.md` §4.2, `DEVELOPMENT_ROADMAP.md`, `API_CONTRACT_CHANGE_SUMMARY.md` |
+
+## Remaining Limitations
+- Institutional policy values (`OD-002`, `OD-003`, `OD-005`–`OD-009`), empirical matching threshold (`OD-010`), and unverified-user gating (`OD-012` `PROPOSED DEFAULT`) remain awaiting UNILAK / Product Owner sign-off.

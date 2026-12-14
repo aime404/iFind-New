@@ -1,0 +1,17 @@
+/* iFind Hybrid Premium + Futuristic Shared Design Tokens */
+:root {
+  --ifind-navy-950: #06101f;
+  --ifind-navy-900: #0b192c;
+  --ifind-navy-800: #0f213a;
+  --ifind-electric-600: #2563eb;
+  --ifind-electric-700: #1d4ed8;
+  --ifind-surface-white: #ffffff;
+  --ifind-surface-soft: #f4f8ff;
+  --ifind-surface-tint: #ebf2ff;
+  --ifind-border: #e2e8f0;
+  --ifind-text-primary: #0f172a;
+  --ifind-text-muted: #475569;
+  --ifind-emerald-600: #059669;
+  --ifind-amber-600: #d97706;
+  --ifind-crimson-600: #dc2626;
+}
