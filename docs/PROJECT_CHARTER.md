@@ -43,12 +43,12 @@ Students and staff currently rely on informal channels to report and recover los
 
 ### 3.1 In Scope (Web MVP)
 - **Responsive Web Application:** Desktop, tablet, and mobile-responsive web UI using React, Vite, TypeScript, and Tailwind CSS ("Hybrid Premium and Futuristic" visual direction).
-- **Backend & Persistence:** Python 3.13 + FastAPI modular monolith with SQLAlchemy 2.0, Alembic migrations, and Neon PostgreSQL (separate project/database from any prior iFind system).
+- **Backend & Persistence:** Python 3.14 + FastAPI modular monolith with SQLAlchemy 2.0, Alembic migrations, and Neon PostgreSQL (separate project/database from any prior iFind system).
 - **Identity & Access Control:** Registration for students and staff (personal or institutional email), explicit-identifier login (email/registration number/phone), manual institutional eligibility review, JWT access/refresh tokens, bcrypt hashing, and backend-enforced RBAC (`Student`, `Staff`, `Admin`, `Super Admin`) with explicit, revocable `Custodian` authorization.
 - **Lost & Found Reporting:** Immediate submission by all registered users, editing, browsing, searching, filtering, sorting, and moderation of reports with Cloudinary image storage and public redaction of distinguishing features.
 - **Smart Matching:** `scikit-learn` TF-IDF + cosine similarity + contextual scoring (category, location, date) with configurable thresholds and versioned algorithms.
 - **Claims & Ownership Verification:** Private claim evidence submission, admin review, optional custodian physical verification, dispute/competing-claim handling, appeals, and documented final admin decisions.
-- **Custody & Handovers:** Official campus exchange point custody intake with unique item reference numbers, custody transfers (permanent and temporary Staff authorizations), retention tracking (no auto-disposal), custodian-managed handovers, and documented direct finder-to-owner handovers with independent confirmations.
+- **Custody & Handovers:** Official campus exchange point custody intake with unique item reference numbers (and optional Admin-controlled opaque QR codes), custody transfers (permanent and temporary Staff authorizations), retention tracking (no auto-disposal), custodian-managed handovers, and documented direct finder-to-owner handovers with independent confirmations.
 - **Messaging & Notifications:** Real-time WebSocket 1-to-1 private messaging (single-use ticket auth) persisted in PostgreSQL; notifications via In-app and Email (Resend) only with mandatory security notifications.
 - **Internationalization:** English, Kinyarwanda, and French via a unified i18n framework.
 - **Administration & Analytics:** Campus-scoped Admin dashboards and institution-wide Super Admin dashboards with real-data analytics and CSV/PDF exports.
@@ -85,5 +85,5 @@ Students and staff currently rely on informal channels to report and recover los
 ## 6. Key Risks & Constraints
 
 1. **Unresolved Institutional Policies:** Retention periods, exchange point hours, after-hours procedures, and category risk rules require UNILAK / Product Owner confirmation before production launch.
-2. **Python 3.13 vs. Local 3.14:** Local workstation has Python 3.14.10 while the target backend is Python 3.13; target runtime alignment and wheel checks are required at Milestone 3.
+2. **Python 3.14 Native-Extension Verification:** Python 3.14.10 is selected and configured; `bcrypt` (`5.1.0`) requires source compilation (`tar.gz`) on Python 3.14 unless a `cp314` wheel is published before Milestone 4.
 3. **Legal & Data Protection Review:** Platform must align with Rwanda Law No. 058/2021 on Protection of Personal Data and Privacy and UNILAK institutional policies; formal legal review is required before production go-live.

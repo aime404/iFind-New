@@ -8,4 +8,5 @@
 
 ## Deferred to Milestones 2–12
 - Full UI screens & i18n (`M2`), Neon table migrations (`M3`), Auth/RBAC (`M4`), Reporting (`M5`), Smart Matching (`M6`), Claims (`M7`), Custody/Handovers (`M8`), WebSocket Messaging & Resend Notifications (`M9`), Admin Analytics (`M10`).
-- Architectural guardrails enforced across all future milestones: backend-enforced RBAC & campus isolation, Custodian as capability (not Admin), independent handover confirmations, no SMS, no QR codes, single-use WebSocket tickets, PostgreSQL transactional outbox.
+- Architectural guardrails enforced across all future milestones: backend-enforced RBAC & campus isolation, Custodian as capability (not Admin), independent handover confirmations, no SMS, optional Admin-controlled opaque QR codes (never mandatory, never containing PII/evidence), single-use WebSocket tickets, PostgreSQL transactional outbox.
+- **Cross-Platform Direction:** `apps/web/` (Student/Staff browser), `apps/admin/` (Admin/Super Admin console), and `apps/mobile/` (future React Native + Expo for Android & iOS) all share `backend/` APIs, RBAC, validation, and `en`/`rw`/`fr` localization. Before mobile implementation begins, `packages/shared/` must export framework-agnostic TS tokens (in addition to `tokens.css`) and `/auth` must support JSON refresh payloads for `expo-secure-store`.

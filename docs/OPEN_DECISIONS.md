@@ -11,7 +11,7 @@
 - **SMS Notifications / Provider:** Removed — In-app and Resend Email only.
 - **After-Hours Custody Policy:** Approved — normal hours follow UNILAK working hours; secure controlled-access facility for after-hours deposits; after-hours collections deferred until next normal working day.
 - **Ownership Appeals:** Approved — no fixed deadline; independent senior reviewer or institutional appeals panel.
-- **Python Version & Core Stack:** Approved — Python 3.13, FastAPI, Neon PostgreSQL, UUID PKs, PostgreSQL transactional outbox.
+- **Python Version & Core Stack:** Approved — Python 3.14 (`3.14.10` configured), FastAPI, Neon PostgreSQL, UUID PKs, PostgreSQL transactional outbox.
 
 ---
 

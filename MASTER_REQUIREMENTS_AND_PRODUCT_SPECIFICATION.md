@@ -8,7 +8,7 @@ System\
 **Development Strategy:** New project and repository; responsive web
 first\
 **Approved Visual Direction:** Hybrid Premium and Futuristic\
-**Document Status:** Authoritative baseline for project planning (Revised v1.4 — Prompt 04C Final Micro-Correction, 2026-12-14)
+**Document Status:** Authoritative baseline for project planning (Revised v1.5 — Milestone 1 Sign-Off Alignment, 2026-12-28)
 
 ------------------------------------------------------------------------
 
@@ -302,7 +302,11 @@ The system must record:
 -   Recipient confirmation.
 -   Digital handover receipt.
 
-Unique item reference numbers are used for custody identification.
+Unique item reference numbers are used for custody identification. QR codes
+are optional; an authorized Admin determines whether a particular item
+should have a QR code. Any generated QR code must contain only an
+opaque, non-sensitive reference and must never expose personal
+information or private ownership evidence.
 
 ### Two approved recovery pathways
 
@@ -579,7 +583,7 @@ Existing preferred technology direction:
 
 **Backend**
 
--   Python 3.13.
+-   Python 3.14.
 -   FastAPI.
 -   REST APIs.
 -   WebSockets (authenticated via short-lived single-use connection tickets).

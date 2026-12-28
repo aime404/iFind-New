@@ -9,7 +9,7 @@
 
 ## 1. Core Acceptance Principle (`APPROVED PRODUCT DECISION`)
 
-A feature is complete only when it has working Python 3.13 / FastAPI backend behavior, PostgreSQL persistence, backend-enforced RBAC and campus isolation, server-side validation, zero mock data, and passing automated tests.
+A feature is complete only when it has working Python 3.14 / FastAPI backend behavior, PostgreSQL persistence, backend-enforced RBAC and campus isolation, server-side validation, zero mock data, and passing automated tests.
 
 *Note: All 140 test scenarios below are **documentation-defined acceptance tests** to be implemented and executed in Milestones 4–11. None have been executed yet.*
 
@@ -80,7 +80,7 @@ A feature is complete only when it has working Python 3.13 / FastAPI backend beh
 ### Prompt 04A Closeout Acceptance Tests (31 Additional Scenarios)
 
 #### Exclusion & Packaging
-51. Repository-wide search finds zero active QR-code references.
+51. Optional Admin-controlled QR codes (`POST /custody/{id}/qr-code`) encode only opaque `item_reference_code` and never expose PII or private ownership evidence.
 52. Both root and `docs/` master specifications are included in the final package.
 53. Both master specifications are byte-identical (verified via `diff -q` and SHA-256).
 54. The final ZIP contains all required documentation, Prompt 04 reports, and Prompt 04A closeout reports.

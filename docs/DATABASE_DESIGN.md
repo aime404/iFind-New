@@ -85,7 +85,7 @@
 
 ### 2.8 `custody_records`, `custody_transfers`, `handovers` & `handover_confirmations`
 - **`custody_records`**:
-  - `id`, `campus_id`, `report_id (UNIQUE)`, `exchange_point_id`, `item_reference_code (UNIQUE)`
+  - `id`, `campus_id`, `report_id (UNIQUE)`, `exchange_point_id`, `item_reference_code (UNIQUE)`, `qr_enabled (BOOL, DEFAULT FALSE)` *(Optional, Admin-controlled; QR encodes only opaque `item_reference_code`—never PII or private evidence)*
   - `intake_registered_by (FK -> users.id ON DELETE SET NULL)` *(Derived strictly from authenticated session)*
   - `physically_received_by (FK -> users.id ON DELETE SET NULL)` *(Validated eligible university staff member; never arbitrary unvalidated ID; does NOT grant Custodian authority)*
   - `receiver_acknowledgement_status (VARCHAR: acknowledged, pending_acknowledgement, witness_exception_approved, disputed, NOT NULL)` *(Item cannot appear as fully verified physical intake while `pending_acknowledgement`)*

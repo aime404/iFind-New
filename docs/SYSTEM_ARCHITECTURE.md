@@ -1,8 +1,8 @@
 # iFind — System Architecture
 
-**Document Version:** 1.3  
-**Revision Date:** 2026-12-14  
-**Status:** Final Pre-Review Architecture Baseline  
+**Document Version:** 1.5  
+**Revision Date:** 2026-12-28  
+**Status:** Milestone 1 Verified Architecture Baseline  
 **Authoritative Source:** [MASTER_REQUIREMENTS_AND_PRODUCT_SPECIFICATION.md](file:///Users/aime/Documents/iFind-New/docs/MASTER_REQUIREMENTS_AND_PRODUCT_SPECIFICATION.md)
 
 ---
@@ -10,13 +10,13 @@
 ## 1. Architectural Style & Principles
 
 iFind uses a **Modular Monolith** architecture (`APPROVED PRODUCT DECISION`):
-- Single deployable **Python 3.13 + FastAPI** backend with strict internal module boundaries (`auth`, `users`, `reports`, `matching`, `claims`, `custody`, `messaging`, `notifications`, `moderation`, `admin`, `jobs`).
+- Single deployable **Python 3.14 + FastAPI** backend with strict internal module boundaries (`auth`, `users`, `reports`, `matching`, `claims`, `custody`, `messaging`, `notifications`, `moderation`, `admin`, `jobs`).
 - Clean separation between domain services, SQLAlchemy 2.0 models, Pydantic v2 schemas, and external provider adapters.
 
 ```mermaid
 flowchart LR
-    Client["Web Client (React + Vite + TS + Tailwind)\nHosted on Vercel"]
-    API["FastAPI Modular Monolith (REST + WebSockets)\nPython 3.13 · Hosted on Render"]
+    Client["Student/Staff Web (apps/web · React+Vite+TS)\nAdmin Console (apps/admin · React+Vite+TS)\nFuture Mobile (apps/mobile · React Native+Expo)"]
+    API["FastAPI Modular Monolith (REST + WebSockets)\nPython 3.14 · Hosted on Render"]
     Worker["Durable Outbox Worker (PostgreSQL-Backed)\nSELECT FOR UPDATE SKIP LOCKED"]
     DB[("Neon PostgreSQL\nPooled (App) / Direct (Alembic)")]
     Cloud["Cloudinary\n(Public Reports & Private Evidence)"]
@@ -38,8 +38,9 @@ flowchart LR
 
 | Layer | Approved Technology | Responsibility |
 | :--- | :--- | :--- |
-| **Frontend** | React, Vite, TypeScript, Tailwind CSS | Responsive web SPA (Desktop, Tablet, Mobile), i18n (`en`, `rw`, `fr`), WebSocket client. |
-| **Backend** | **Python 3.13**, FastAPI, Uvicorn | REST APIs, WebSocket server, RBAC & campus-scope enforcement, business workflows, audit logging. |
+| **Frontend (User & Admin)** | React, Vite, TypeScript, Tailwind CSS | `apps/web/` (Student/Staff) & `apps/admin/` (Admin/Super Admin), i18n (`en`, `rw`, `fr`), WebSocket client. |
+| **Mobile (Future Phase)** | React Native, Expo | `apps/mobile/` (Android & iOS) sharing the exact same FastAPI APIs, RBAC, and business rules. |
+| **Backend** | **Python 3.14**, FastAPI, Uvicorn | REST APIs, WebSocket server, RBAC & campus-scope enforcement, business workflows, audit logging. |
 | **ORM & Migrations** | SQLAlchemy 2.0, Alembic | Relational mapping, ACID transactions, versioned schema migrations. |
 | **Database** | PostgreSQL hosted on **Neon** | Authoritative persistence + durable outbox job queue (separate project/DB from old iFind). |
 | **Authentication** | JWT (Access + Refresh) + `bcrypt` | Stateless access verification, stateful refresh rotation/revocation, single-use email & WS tickets. |

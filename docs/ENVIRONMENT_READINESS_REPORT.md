@@ -53,8 +53,10 @@ The approved backend stack relies on several packages with C/C++/Rust native ext
 Python `3.14.10` is a very recent release. Prebuilt binary wheels (`cp314` macOS `arm64`/`x86_64`) may not yet be published for all versions of `scikit-learn`, `SciPy`, `NumPy`, or PostgreSQL drivers, which can force slow/failing source builds (requiring Fortran/C++ toolchains) or ABI incompatibilities.
 
 ### 4.2 Target Python Version (`APPROVED PRODUCT DECISION`)
-- **Approved Project Python Version:** **Python 3.13** is the approved backend target, subject to dependency compatibility testing and version pinning in Milestone 3.
-- **Pre-Implementation Verification Required (Milestone 3):** Before installing dependencies or creating a virtual environment, verify prebuilt wheel availability (`pip install --dry-run` or PyPI wheel check) on **Python 3.13** across `fastapi`, `sqlalchemy`, `alembic`, `psycopg[binary]`, `bcrypt`, `scikit-learn`, `numpy`, and `scipy` (comparing against local `3.14.10` where Python 3.13 is the pinned target).
+- **Selected Project Python Version:** **Python 3.14** (`Python 3.14.10` configured in `backend/.venv` per explicit Product Owner direction).
+- **Dry-Run Wheel Verification (`pip install --dry-run` on Python 3.14.10):**
+  - Prebuilt `cp314` wheels verified available on PyPI for: `fastapi`, `uvicorn`, `sqlalchemy`, `alembic`, `psycopg[binary]`, `pydantic-core`, `scikit-learn` (`1.10.0`), `numpy` (`2.6.0`), and `scipy` (`1.18.1`).
+  - **Compatibility Limitation Found:** `bcrypt` (`5.1.0`) currently distributes only as a source tarball (`bcrypt-5.1.0.tar.gz`) with no prebuilt `cp314` macOS wheel on PyPI, requiring Rust/C build tooling at install time (must be verified in Milestone 3/4 and on Render build images).
 
 ---
 
