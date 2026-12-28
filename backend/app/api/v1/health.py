@@ -44,7 +44,7 @@ def liveness_check() -> HealthStatus:
 def readiness_check() -> JSONResponse:
     """Readiness probe: verifies real database connectivity; returns 503 if unavailable."""
     settings = get_settings()
-    ok, db_detail = check_db_connectivity(settings.DATABASE_URL)
+    ok, db_detail = check_db_connectivity(settings.pooled_database_url)
     payload = ReadinessStatus(
         status="ready" if ok else "not_ready",
         database=db_detail,

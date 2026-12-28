@@ -13,8 +13,11 @@ def main() -> int:
     print(
         f"Config valid: institution={settings.INSTITUTION_SHORT_NAME} "
         f"campus={settings.CAMPUS_NAME} env={settings.ENVIRONMENT} "
-        f"db_configured={bool(settings.DATABASE_URL)} "
-        f"direct_db_configured={bool(settings.DIRECT_DATABASE_URL)}"
+        f"db_configured={bool(settings.pooled_database_url)} "
+        f"unpooled_db_configured={bool(settings.unpooled_database_url)} "
+        f"neon_auth_configured={bool(settings.NEON_AUTH_BASE_URL)} "
+        f"neon_ai_gateway_configured={bool(settings.NEON_AI_GATEWAY_BASE_URL and settings.NEON_AI_GATEWAY_TOKEN)} "
+        f"neon_realtime_configured={bool(settings.NEON_REALTIME_URL and settings.NEON_REALTIME_SECRET)}"
     )
     return 0
 

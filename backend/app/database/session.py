@@ -12,7 +12,8 @@ from app.core.config import get_settings
 
 def build_engine(database_url: str | None = None) -> Engine | None:
     """Build SQLAlchemy 2.0 engine configured for Neon pooled runtime connections."""
-    url = database_url or get_settings().DATABASE_URL
+    settings = get_settings()
+    url = settings._normalize_psycopg_url(database_url) if database_url else settings.pooled_database_url
     if not url:
         return None
     return create_engine(

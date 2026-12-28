@@ -5,6 +5,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+import app.models  # noqa: F401 - register all SQLAlchemy 2.0 models in Base.metadata
 from app.core.config import get_settings
 from app.database.base import Base
 
@@ -19,9 +20,12 @@ target_metadata = Base.metadata
 def get_direct_url() -> str:
     """Resolve non-pooled direct Neon PostgreSQL URL for migrations."""
     settings = get_settings()
-    if not settings.DIRECT_DATABASE_URL:
-        raise RuntimeError("DIRECT_DATABASE_URL must be configured to run Alembic migrations.")
-    return settings.DIRECT_DATABASE_URL
+    url = settings.unpooled_database_url
+    if not url:
+        raise RuntimeError(
+            "DATABASE_URL_UNPOOLED (or DIRECT_DATABASE_URL) must be configured for Alembic."
+        )
+    return url
 
 
 def run_migrations_offline() -> None:
