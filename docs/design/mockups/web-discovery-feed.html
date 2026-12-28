@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iFind Web — Discovery &amp; Search Feed (Desktop + Mobile Preview)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background: #E2E8F0; color: #0F172A; }
+    h1, h2, h3 { font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; }
+    .navy-shell { background: linear-gradient(135deg, #06101F 0%, #0B192C 60%, #0F213A 100%); }
+  </style>
+</head>
+<body class="min-h-screen pb-16">
+  <div class="bg-amber-50 border-b border-amber-200 px-6 py-2.5 text-xs text-amber-950 text-center font-medium">
+    <strong>ILLUSTRATIVE PROTOTYPE DATA — NOT LIVE PRODUCTION DATA</strong> · Phase A Core Screen 1: Student/Staff Web Discovery &amp; Search Feed (Desktop 1280px &amp; Mobile-Width 390px)
+  </div>
+
+  <!-- DESKTOP PREVIEW -->
+  <div class="max-w-[1280px] mx-auto mt-6 rounded-2xl overflow-hidden shadow-xl border border-slate-300 bg-[#F4F8FF]">
+    <header class="navy-shell text-white border-b border-[#0F213A]">
+      <div class="px-8 h-16 flex items-center justify-between">
+        <div class="flex items-center gap-8">
+          <span class="text-xl font-bold tracking-tight">iFind <span class="text-blue-300 font-normal text-sm">| UNILAK Kigali</span></span>
+          <nav class="flex gap-6 text-sm text-slate-300">
+            <a class="text-white font-semibold border-b-2 border-[#2563EB] pb-1">Discover</a>
+            <a>My Reports &amp; Claims</a>
+            <a>Messages</a>
+          </nav>
+        </div>
+        <div class="flex items-center gap-3">
+          <select class="bg-[#0F213A] border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"><option>EN</option><option>RW</option><option>FR</option></select>
+          <button class="px-3 py-1.5 rounded-lg bg-[#0F213A] text-xs font-medium">Alerts <span class="ml-1 px-1.5 py-0.5 rounded-full bg-[#2563EB] text-[10px]">3</span></button>
+          <button class="bg-[#2563EB] hover:bg-[#1D4ED8] px-4 py-2 rounded-lg text-sm font-semibold">+ Report Item</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="p-8">
+      <div class="bg-white rounded-xl border border-[#E2E8F0] p-4 shadow-sm flex gap-3 items-center">
+        <input type="text" value="Black Dell Laptop Charger" class="flex-1 rounded-lg border border-[#E2E8F0] px-4 py-2.5 text-sm" readonly />
+        <select class="rounded-lg border border-[#E2E8F0] px-3 py-2.5 text-sm"><option>All Types (Lost &amp; Found)</option></select>
+        <select class="rounded-lg border border-[#E2E8F0] px-3 py-2.5 text-sm"><option>All Categories</option></select>
+        <button class="bg-[#2563EB] text-white px-5 py-2.5 rounded-lg text-sm font-semibold">Search</button>
+      </div>
+
+      <div class="mt-6 grid grid-cols-4 gap-6">
+        <aside class="bg-white rounded-xl border border-[#E2E8F0] p-5 h-fit shadow-sm space-y-4">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-[#475569]">Filters</h2>
+          <div>
+            <div class="text-xs font-semibold text-[#0F172A]">Listing Status</div>
+            <div class="mt-2 space-y-1.5 text-sm text-[#475569]">
+              <label class="flex items-center gap-2"><input type="checkbox" checked /> Active</label>
+              <label class="flex items-center gap-2"><input type="checkbox" /> Claim in Progress</label>
+            </div>
+          </div>
+          <div>
+            <div class="text-xs font-semibold text-[#0F172A]">Custody Status</div>
+            <div class="mt-2 space-y-1.5 text-sm text-[#475569]">
+              <label class="flex items-center gap-2"><input type="checkbox" checked /> In Official Custody</label>
+              <label class="flex items-center gap-2"><input type="checkbox" checked /> Direct Handover</label>
+            </div>
+          </div>
+        </aside>
+
+        <section class="col-span-3 grid grid-cols-3 gap-5">
+          <article class="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden shadow-sm">
+            <div class="h-36 bg-[#EBF2FF] flex items-center justify-center text-xs font-medium text-[#2563EB]">Illustrative Item Photo</div>
+            <div class="p-4">
+              <div class="flex flex-wrap gap-1.5 mb-2">
+                <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-[#059669]">Found · Active</span>
+                <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-indigo-50 text-[#4F46E5]">In Official Custody</span>
+              </div>
+              <h3 class="font-semibold text-[#0F172A]">Black Dell 65W Charger</h3>
+              <p class="mt-1 text-xs text-[#475569]">Electronics · Main Library Fl. 2 · Dec 27</p>
+              <button class="mt-4 w-full rounded-lg border border-[#2563EB] text-[#2563EB] py-2 text-xs font-semibold">View Details</button>
+            </div>
+          </article>
+          <article class="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden shadow-sm">
+            <div class="h-36 bg-[#EBF2FF] flex items-center justify-center text-xs font-medium text-[#2563EB]">Illustrative Item Photo</div>
+            <div class="p-4">
+              <div class="flex flex-wrap gap-1.5 mb-2"><span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-[#D97706]">Lost · Active</span></div>
+              <h3 class="font-semibold text-[#0F172A]">Blue Hardcover Notebook</h3>
+              <p class="mt-1 text-xs text-[#475569]">Books &amp; Notes · Block B · Dec 26</p>
+              <button class="mt-4 w-full rounded-lg border border-[#2563EB] text-[#2563EB] py-2 text-xs font-semibold">View Details</button>
+            </div>
+          </article>
+          <article class="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden shadow-sm">
+            <div class="h-36 bg-[#EBF2FF] flex items-center justify-center text-xs font-medium text-[#2563EB]">Illustrative Item Photo</div>
+            <div class="p-4">
+              <div class="flex flex-wrap gap-1.5 mb-2">
+                <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-[#059669]">Found · Active</span>
+                <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-[#475569]">Direct Handover</span>
+              </div>
+              <h3 class="font-semibold text-[#0F172A]">Silver Scientific Calculator</h3>
+              <p class="mt-1 text-xs text-[#475569]">Accessories · Cafeteria · Dec 25</p>
+              <button class="mt-4 w-full rounded-lg border border-[#2563EB] text-[#2563EB] py-2 text-xs font-semibold">View Details</button>
+            </div>
+          </article>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- MOBILE-WIDTH WEB PREVIEW (390px) -->
+  <div class="mt-10 flex flex-col items-center">
+    <div class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-3">Responsive Web Preview (Mobile Viewport — 390px)</div>
+    <div class="w-[390px] rounded-2xl overflow-hidden shadow-xl border border-slate-300 bg-[#F4F8FF]">
+      <header class="navy-shell text-white px-4 h-14 flex items-center justify-between">
+        <span class="font-bold text-sm">iFind <span class="text-blue-300 font-normal">| UNILAK</span></span>
+        <div class="flex items-center gap-2">
+          <button class="bg-[#2563EB] px-3 py-1.5 rounded-lg text-xs font-semibold">+ Report</button>
+          <button class="px-2 py-1.5 rounded-lg bg-[#0F213A] text-xs">Menu</button>
+        </div>
+      </header>
+      <div class="p-4 space-y-3">
+        <input type="text" value="Search lost &amp; found..." class="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm" readonly />
+        <div class="flex gap-2 text-xs">
+          <span class="px-3 py-1.5 rounded-lg bg-[#0B192C] text-white font-semibold">All</span>
+          <span class="px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0]">Found</span>
+          <span class="px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0]">Lost</span>
+          <span class="px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0]">Filters</span>
+        </div>
+        <article class="bg-white rounded-xl border border-[#E2E8F0] p-4 shadow-sm">
+          <div class="flex gap-1.5 mb-1.5">
+            <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-[#059669]">Found · Active</span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-[#4F46E5]">Official Custody</span>
+          </div>
+          <h3 class="font-semibold text-sm">Black Dell 65W Charger</h3>
+          <p class="text-xs text-[#475569] mt-0.5">Main Library Fl. 2 · Dec 27 (Illustrative)</p>
+        </article>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

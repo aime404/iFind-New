@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iFind Admin — Campus Operations Dashboard (High-Fidelity Reference)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>body { font-family: Inter, system-ui, sans-serif; background: #F4F8FF; color: #0F172A; }</style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <div class="bg-amber-50 border-b border-amber-200 px-6 py-2 text-xs text-amber-950 text-center font-medium">
+    <strong>ILLUSTRATIVE PROTOTYPE DATA — NOT LIVE PRODUCTION DATA</strong> · Phase A Core Screen 3: Admin / Super Admin Governance Console
+  </div>
+  <div class="flex flex-1">
+    <aside class="w-64 bg-[#0B192C] text-white p-6 space-y-6 hidden md:block">
+      <div>
+        <div class="text-lg font-bold">iFind <span class="text-xs uppercase text-blue-300">Admin</span></div>
+        <div class="mt-2 inline-block px-2.5 py-1 rounded bg-[#0F213A] text-xs text-blue-200">Scope: UNILAK Kigali Campus</div>
+      </div>
+      <nav class="space-y-1.5 text-sm text-slate-300">
+        <a class="block px-3 py-2 rounded-lg bg-blue-600 text-white font-semibold">Dashboard</a>
+        <a class="block px-3 py-2 rounded-lg hover:bg-[#0F213A]">Verification Review</a>
+        <a class="block px-3 py-2 rounded-lg hover:bg-[#0F213A]">Reports &amp; Photos</a>
+        <a class="block px-3 py-2 rounded-lg hover:bg-[#0F213A]">Claims &amp; Decisions</a>
+        <a class="block px-3 py-2 rounded-lg hover:bg-[#0F213A]">Custody &amp; Exchange Point</a>
+        <a class="block px-3 py-2 rounded-lg hover:bg-[#0F213A]">Appeals &amp; Moderation</a>
+        <a class="block px-3 py-2 rounded-lg hover:bg-[#0F213A]">Users &amp; Audit Logs</a>
+      </nav>
+    </aside>
+
+    <main class="flex-1 p-8 space-y-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 class="text-2xl font-bold">Campus Operations Overview</h1>
+          <p class="text-sm text-slate-500">Live PostgreSQL metrics · Campus-isolated Admin view</p>
+        </div>
+        <button class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-semibold">Export Audited Report</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm"><div class="text-xs text-slate-500 uppercase font-semibold">Pending Eligibility</div><div class="mt-2 text-3xl font-bold text-slate-900">14</div></div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm"><div class="text-xs text-slate-500 uppercase font-semibold">Pending Claims</div><div class="mt-2 text-3xl font-bold text-amber-600">9</div></div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm"><div class="text-xs text-slate-500 uppercase font-semibold">In Official Custody</div><div class="mt-2 text-3xl font-bold text-indigo-600">32</div></div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm"><div class="text-xs text-slate-500 uppercase font-semibold">Retention Review Due</div><div class="mt-2 text-3xl font-bold text-crimson-600 text-red-600">3</div></div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+        <h2 class="font-bold text-slate-900 mb-4">Recent Ownership Claims Queue</h2>
+        <table class="w-full text-left text-sm">
+          <thead class="text-xs uppercase text-slate-500 border-b border-slate-200">
+            <tr><th class="py-2">Item Ref</th><th>Claimant</th><th>Custody</th><th>Status</th><th>Action</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr><td class="py-3 font-mono text-xs">IFIND-KGL-0412</td><td>Student #2401</td><td>Official Custody</td><td><span class="px-2 py-0.5 rounded bg-amber-50 text-amber-700 text-xs font-semibold">Under Review</span></td><td><button class="text-blue-600 font-semibold text-xs">Inspect Evidence</button></td></tr>
+            <tr><td class="py-3 font-mono text-xs">IFIND-KGL-0409</td><td>Staff #1084</td><td>Direct Handover</td><td><span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-xs font-semibold">Approved</span></td><td><button class="text-blue-600 font-semibold text-xs">View Handover</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

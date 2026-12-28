@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iFind Web — Item Details, Smart Match &amp; Private Claim (Desktop + Mobile Preview)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background: #E2E8F0; color: #0F172A; }
+    h1, h2 { font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; }
+  </style>
+</head>
+<body class="min-h-screen pb-16">
+  <div class="bg-amber-50 border-b border-amber-200 px-6 py-2.5 text-xs text-amber-950 text-center font-medium">
+    <strong>ILLUSTRATIVE PROTOTYPE DATA — NOT LIVE PRODUCTION DATA</strong> · Phase A Core Screen 2: Web Item Details, Smart Match &amp; Private Claim (Desktop + Mobile-Width)
+  </div>
+
+  <!-- DESKTOP -->
+  <div class="max-w-[1280px] mx-auto mt-6 rounded-2xl overflow-hidden shadow-xl border border-slate-300 bg-[#F4F8FF]">
+    <header class="bg-[#0B192C] text-white px-8 h-16 flex items-center justify-between">
+      <span class="font-bold text-lg">iFind <span class="text-blue-300 font-normal text-sm">| UNILAK Kigali</span></span>
+      <span class="text-xs text-blue-200">&larr; Back to Discovery</span>
+    </header>
+    <main class="p-8 grid grid-cols-5 gap-6">
+      <section class="col-span-3 bg-white rounded-xl border border-[#E2E8F0] p-6 shadow-sm space-y-4">
+        <div class="h-60 bg-[#EBF2FF] rounded-lg flex items-center justify-center text-sm font-medium text-[#2563EB]">Approved Public Item Photo (Illustrative)</div>
+        <div class="flex gap-2">
+          <span class="px-2.5 py-1 rounded text-xs font-semibold bg-amber-50 text-[#D97706]">Listing: Claim in Progress</span>
+          <span class="px-2.5 py-1 rounded text-xs font-semibold bg-indigo-50 text-[#4F46E5]">Custody: In Official Custody</span>
+        </div>
+        <h1 class="text-2xl font-bold">Silver 14&quot; Laptop</h1>
+        <p class="text-sm text-[#475569]">Found unattended on a study desk. Public listing shows general category, approximate location, and date only; distinguishing features remain private.</p>
+        <dl class="grid grid-cols-2 gap-4 pt-3 border-t border-slate-100 text-sm">
+          <div><dt class="text-[#475569]">Category</dt><dd class="font-medium">Electronics</dd></div>
+          <div><dt class="text-[#475569]">Approx. Location</dt><dd class="font-medium">Main Library — Floor 2</dd></div>
+          <div><dt class="text-[#475569]">Date Found</dt><dd class="font-medium">2026-12-27</dd></div>
+          <div><dt class="text-[#475569]">Campus</dt><dd class="font-medium">UNILAK Kigali Campus</dd></div>
+        </dl>
+      </section>
+
+      <section class="col-span-2 space-y-5">
+        <div class="bg-[#EBF2FF] border border-blue-200 rounded-xl p-5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wide text-[#2563EB]">Smart Match Suggestion</span>
+            <span class="text-xs font-semibold bg-white px-2 py-0.5 rounded text-[#2563EB]">84% Signal</span>
+          </div>
+          <p class="mt-2 text-xs text-slate-700">Signals: Category match, Library Floor 2 proximity, same-day report.</p>
+          <p class="mt-2 text-[11px] font-semibold text-blue-950 bg-white/80 rounded p-2">Advisory Only: Match suggestions never prove ownership or auto-approve claims.</p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-[#E2E8F0] p-6 shadow-sm space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h2 class="font-bold text-[#0F172A]">Submit Ownership Claim</h2>
+            <span class="text-[11px] font-semibold text-[#059669] bg-emerald-50 px-2 py-0.5 rounded">Private Evidence</span>
+          </div>
+          <select class="w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm"><option>Evidence: Serial Number / Hidden Feature / Receipt</option></select>
+          <textarea rows="3" placeholder="Describe hidden marks, serial number, or purchase details..." class="w-full rounded-lg border border-[#E2E8F0] p-3 text-sm"></textarea>
+          <div class="border border-dashed border-slate-300 rounded-lg p-3 text-center text-xs text-[#475569]">Upload Private Proof Photo (Cloudinary Private Folder)</div>
+          <button class="w-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white py-2.5 rounded-lg text-sm font-semibold">Submit Claim for Admin Review</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MOBILE-WIDTH WEB PREVIEW (390px) -->
+  <div class="mt-10 flex flex-col items-center">
+    <div class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-3">Responsive Web Preview (Mobile Viewport — 390px)</div>
+    <div class="w-[390px] rounded-2xl overflow-hidden shadow-xl border border-slate-300 bg-[#F4F8FF]">
+      <header class="bg-[#0B192C] text-white px-4 h-14 flex items-center justify-between">
+        <span class="text-xs text-blue-200">&larr; Back</span>
+        <span class="font-bold text-sm">Item Details</span>
+        <span class="text-xs text-blue-200">EN</span>
+      </header>
+      <div class="p-4 space-y-4">
+        <div class="bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-2">
+          <div class="h-36 bg-[#EBF2FF] rounded-lg flex items-center justify-center text-xs text-[#2563EB]">Public Photo (Illustrative)</div>
+          <div class="flex gap-1.5"><span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-[#D97706]">Claim in Progress</span><span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-[#4F46E5]">Official Custody</span></div>
+          <h2 class="font-bold text-base">Silver 14&quot; Laptop</h2>
+          <p class="text-xs text-[#475569]">Main Library Fl. 2 · Dec 27</p>
+        </div>
+        <button class="w-full bg-[#2563EB] text-white py-3 rounded-xl text-sm font-semibold">Submit Private Ownership Claim</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

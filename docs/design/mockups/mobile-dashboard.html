@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iFind Mobile — Dashboard (High-Fidelity Reference)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>body { font-family: system-ui, -apple-system, sans-serif; background: #E2E8F0; }</style>
+</head>
+<body class="min-h-screen flex flex-col items-center py-8">
+  <div class="mb-4 text-xs font-semibold text-amber-950 bg-amber-50 border border-amber-200 px-4 py-1.5 rounded-full">
+    ILLUSTRATIVE PROTOTYPE DATA — Phase A Core Screen 5: Mobile Dashboard (390&times;800 Phone Frame)
+  </div>
+  <!-- Mobile Frame (390x844) -->
+  <div class="w-[390px] h-[800px] bg-[#F4F8FF] rounded-[40px] border-[8px] border-slate-900 shadow-2xl overflow-hidden flex flex-col">
+    <header class="bg-[#0B192C] text-white px-5 pt-10 pb-6 rounded-b-3xl">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-xs text-blue-300">UNILAK Kigali Campus</div>
+          <div class="text-lg font-bold">Hello, Aline</div>
+        </div>
+        <button class="bg-[#0F213A] px-3 py-1.5 rounded-full text-xs">Alerts (2)</button>
+      </div>
+    </header>
+
+    <main class="flex-1 p-5 space-y-5 overflow-y-auto">
+      <div class="grid grid-cols-2 gap-3">
+        <button class="bg-blue-600 text-white rounded-2xl p-4 text-left shadow-sm">
+          <div class="text-sm font-bold">Report Lost</div>
+          <div class="text-[11px] text-blue-100 mt-1">Immediate submission</div>
+        </button>
+        <button class="bg-white border border-slate-200 text-slate-900 rounded-2xl p-4 text-left shadow-sm">
+          <div class="text-sm font-bold">Report Found</div>
+          <div class="text-[11px] text-slate-500 mt-1">Help return an item</div>
+        </button>
+      </div>
+
+      <div>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Active Updates</h2>
+        <div class="space-y-3">
+          <div class="bg-white rounded-xl border border-slate-200 p-4">
+            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">Smart Match Advisory</span>
+            <div class="mt-1.5 font-semibold text-sm">Black Dell Charger · 84% Signal</div>
+            <div class="text-xs text-slate-500 mt-0.5">Tap to review signals &amp; submit claim</div>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-4">
+            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">Handover Ready</span>
+            <div class="mt-1.5 font-semibold text-sm">Blue Notebook (Pathway A Direct)</div>
+            <div class="text-xs text-slate-500 mt-0.5">Confirm receipt after meetup</div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <nav class="bg-white border-t border-slate-200 px-4 py-3 flex justify-around text-[11px] font-semibold text-slate-500">
+      <a class="text-blue-600">Home</a>
+      <a>Search</a>
+      <a class="text-blue-600 font-bold">+ Report</a>
+      <a>Messages</a>
+      <a>Profile</a>
+    </nav>
+  </div>
+</body>
+</html>

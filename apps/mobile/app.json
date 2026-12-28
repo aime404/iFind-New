@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "iFind UNILAK",
+    "slug": "ifind-unilak",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "rw.ac.unilak.ifind",
+      "infoPlist": {
+        "NSCameraUsageDescription": "iFind uses the camera to photograph lost or found items and private claim receipts.",
+        "NSPhotoLibraryUsageDescription": "iFind accesses your photo library to attach item or claim evidence photos."
+      }
+    },
+    "android": {
+      "package": "rw.ac.unilak.ifind",
+      "permissions": ["CAMERA"]
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow iFind to access your photos to attach item images.",
+          "cameraPermission": "Allow iFind to use the camera to photograph lost or found items."
+        }
+      ]
+    ]
+  }
+}

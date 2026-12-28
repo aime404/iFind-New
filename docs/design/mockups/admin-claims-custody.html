@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iFind Admin — Claims Comparison &amp; Custody Console (High-Fidelity Reference)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>body { font-family: Inter, system-ui, sans-serif; background: #F4F8FF; color: #0F172A; }</style>
+</head>
+<body class="min-h-screen">
+  <div class="bg-amber-50 border-b border-amber-200 px-6 py-2 text-xs text-amber-950 text-center font-medium">
+    <strong>ILLUSTRATIVE PROTOTYPE DATA — NOT LIVE PRODUCTION DATA</strong> · Phase A Core Screen 4: Admin Competing Claims &amp; Custody Exchange-Point Console
+  </div>
+  <main class="max-w-6xl mx-auto p-8 space-y-6">
+    <section class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+      <div class="flex items-center justify-between mb-4">
+        <h1 class="text-xl font-bold">Competing Claims Comparison · <span class="font-mono text-sm text-slate-500">IFIND-KGL-0412</span></h1>
+        <button class="border border-indigo-600 text-indigo-700 px-3 py-1.5 rounded-lg text-xs font-semibold">Request Custodian Physical Verification</button>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div class="border border-slate-200 rounded-lg p-4 bg-slate-50/50 space-y-2">
+          <div class="flex justify-between"><span class="font-semibold text-sm">Claimant A</span><span class="text-xs text-emerald-700 font-semibold">Signed Evidence Logged</span></div>
+          <p class="text-xs text-slate-600">Serial match confirmed; receipt uploaded (private signed URL).</p>
+          <button class="bg-blue-600 text-white px-3 py-1.5 rounded text-xs font-semibold">Approve Claim A</button>
+        </div>
+        <div class="border border-slate-200 rounded-lg p-4 bg-slate-50/50 space-y-2">
+          <div class="flex justify-between"><span class="font-semibold text-sm">Claimant B</span><span class="text-xs text-slate-500">Competing Claim</span></div>
+          <p class="text-xs text-slate-600">Partial description only; no serial number provided.</p>
+          <button class="border border-red-600 text-red-600 px-3 py-1.5 rounded text-xs font-semibold">Reject with Reason</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold">Official Exchange Point Custody &amp; Handover</h2>
+        <label class="flex items-center gap-2 text-xs font-semibold bg-slate-100 px-3 py-1.5 rounded-lg">
+          <input type="checkbox" /> Optional Opaque QR Code (Admin-Controlled, No PII)
+        </label>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+        <div class="p-3 rounded-lg bg-[#F4F8FF]"><div class="text-xs text-slate-500">Intake Registrar (JWT)</div><div class="font-semibold">Custodian Staff #12</div></div>
+        <div class="p-3 rounded-lg bg-[#F4F8FF]"><div class="text-xs text-slate-500">Physical Receiver</div><div class="font-semibold">Staff #18 · <span class="text-emerald-700">PIN Acknowledged</span></div></div>
+        <div class="p-3 rounded-lg bg-[#F4F8FF]"><div class="text-xs text-slate-500">Handover Confirmations</div><div class="font-semibold">Custodian Release + Owner Collection (Independent)</div></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
