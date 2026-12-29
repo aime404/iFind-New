@@ -10,6 +10,8 @@ from app.modules.claims.router import claims_router
 from app.modules.custody.router import custody_router
 from app.modules.institutional_verification.router import verification_router
 from app.modules.matching.router import matching_router
+from app.modules.messaging.router import messaging_router
+from app.modules.notifications.router import notifications_router
 from app.modules.reports.router import reports_router
 from app.modules.users.router import users_router
 
@@ -24,3 +26,5 @@ api_v1_router.include_router(reports_router)
 api_v1_router.include_router(matching_router)
 api_v1_router.include_router(claims_router)
 api_v1_router.include_router(custody_router)
+api_v1_router.include_router(notifications_router)
+api_v1_router.include_router(messaging_router)

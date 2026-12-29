@@ -5,6 +5,7 @@ import { WebShell } from "./components/WebShell";
 import { DiscoverPage } from "./pages/DiscoverPage";
 import { ReportPage } from "./pages/ReportPage";
 import { ClaimsPage } from "./pages/ClaimsPage";
+import { MessagesPage } from "./pages/MessagesPage";
 import { AccountPage } from "./pages/AccountPage";
 
 function NotFoundPage() {
@@ -31,6 +32,7 @@ export function App() {
               <Route path="/" element={<DiscoverPage />} />
               <Route path="/report" element={<ReportPage />} />
               <Route path="/claims" element={<ClaimsPage />} />
+              <Route path="/messages" element={<MessagesPage />} />
               <Route path="/account" element={<AccountPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>

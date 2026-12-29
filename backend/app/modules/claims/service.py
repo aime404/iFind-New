@@ -22,6 +22,7 @@ from app.modules.claims.schemas import (
     SubmitClaimAppealRequest,
     SubmitClaimRequest,
 )
+from app.modules.notifications.service import NotificationService
 from app.modules.reports.repository import ReportRepository
 from app.repositories import BaseCampusScopedRepository
 from app.schemas.common import PaginatedResponse, PaginationParams
@@ -121,6 +122,14 @@ class ClaimService:
             actor_id=current_user.id,
             metadata={"report_id": str(report.id), "evidence_count": len(payload.evidence)},
         )
+        if report.reporter_id is not None:
+            NotificationService.notify_user(
+                db,
+                user_id=report.reporter_id,
+                event_type="claim_submitted",
+                title="New ownership claim submitted",
+                body=f"An ownership claim was submitted for your report '{report.title}'.",
+            )
         return _to_claim_out(db, claim)
 
     @staticmethod
@@ -294,6 +303,15 @@ class ClaimService:
             actor_id=admin_user.id,
             metadata={"decision": payload.decision, "report_id": str(report.id)},
         )
+        if claim.claimant_id is not None:
+            NotificationService.notify_user(
+                db,
+                user_id=claim.claimant_id,
+                event_type="claim_decided",
+                title=f"Ownership claim {payload.decision}",
+                body=f"Your ownership claim on '{report.title}' was decided: {payload.decision}.",
+                is_mandatory=True,
+            )
         return ClaimDecisionOut(
             id=decision_row.id,
             claim_id=claim.id,

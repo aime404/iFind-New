@@ -26,6 +26,7 @@ from app.modules.custody.schemas import (
     HandoverOut,
     ToggleQrRequest,
 )
+from app.modules.notifications.service import NotificationService
 from app.modules.reports.repository import ReportRepository
 from app.repositories import BaseCampusScopedRepository
 
@@ -449,6 +450,16 @@ class CustodyService:
             actor_id=current_user.id,
             metadata={"pathway": handover.pathway, "status": handover.status},
         )
+        other_party = handover.expected_recipient_id if step == "release" else handover.expected_releaser_id
+        if other_party is not None:
+            NotificationService.notify_user(
+                db,
+                user_id=other_party,
+                event_type="handover_updated",
+                title=f"Handover {handover.status}",
+                body=f"Handover confirmation recorded ({handover.status}).",
+                is_mandatory=True,
+            )
         return _to_handover_out(db, handover)
 
     @staticmethod

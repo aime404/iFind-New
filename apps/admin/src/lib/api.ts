@@ -123,3 +123,46 @@ export async function decideAdminClaim(
   if (!res.ok) throw new Error(data?.message ?? `Decision failed (${res.status})`);
   return data;
 }
+
+export interface AdminMessageReport {
+  id: string;
+  message_id: string;
+  conversation_id: string;
+  campus_id: string;
+  reported_by: string | null;
+  message_body: string;
+  reason: string;
+  moderation_status: string;
+  created_at: string;
+}
+
+export async function fetchMessageReports(
+  accessToken: string,
+  signal?: AbortSignal
+): Promise<AdminMessageReport[]> {
+  const res = await fetch(`${API_BASE_URL}/admin/message-reports`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data as AdminMessageReport[];
+}
+
+export async function decideMessageReport(
+  accessToken: string,
+  reportId: string,
+  status: "dismissed" | "action_taken"
+): Promise<AdminMessageReport> {
+  const res = await fetch(`${API_BASE_URL}/admin/message-reports/${reportId}/decide`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ status }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data as AdminMessageReport;
+}

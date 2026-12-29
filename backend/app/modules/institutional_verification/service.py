@@ -17,6 +17,7 @@ from app.modules.institutional_verification.schemas import (
     VerificationApplicationAdminOut,
     VerificationApplicationUserOut,
 )
+from app.modules.notifications.service import NotificationService
 from app.repositories import BaseCampusScopedRepository
 from app.schemas.common import PaginatedResponse, PaginationParams
 
@@ -152,6 +153,15 @@ class InstitutionalVerificationService:
                             "reason": payload.reason.strip(),
                         },
                     )
+                NotificationService.notify_user(
+                    db,
+                    user_id=applicant.id,
+                    event_type="institutional_verification_decided",
+                    title=f"Institutional verification {new_status}",
+                    body=f"Your institutional verification application was {new_status}: {payload.reason.strip()}",
+                    is_mandatory=True,
+                    send_email=False,
+                )
 
         db.flush()
         AuditService.record_event(

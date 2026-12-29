@@ -13,6 +13,7 @@ export function WebShell({ children }: { children: ReactNode }) {
     { to: "/", label: t("nav.discover") },
     { to: "/report", label: t("nav.report") },
     { to: "/claims", label: t("nav.claims") },
+    { to: "/messages", label: "Messages" },
     { to: "/account", label: t("nav.account") },
   ];
 

@@ -15,6 +15,7 @@ from app.core.errors import NotFoundError
 from app.core.scope import CampusScopeContext
 from app.models.reporting import MatchSuggestion, Report
 from app.modules.matching.schemas import MatchSuggestionOut
+from app.modules.notifications.service import NotificationService
 from app.modules.reports.repository import ReportRepository
 
 ALGORITHM_VERSION = "tfidf-ctx-v1"
@@ -125,6 +126,14 @@ class MatchingService:
             created_or_kept += 1
 
         db.flush()
+        if created_or_kept > 0 and source.reporter_id is not None:
+            NotificationService.notify_user(
+                db,
+                user_id=source.reporter_id,
+                event_type="potential_match_found",
+                title="Potential match found (advisory)",
+                body=f"We found {created_or_kept} potential match(es) for '{source.title}'.",
+            )
         return created_or_kept
 
     @staticmethod

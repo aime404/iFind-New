@@ -354,3 +354,119 @@ export function confirmHandoverReceipt(accessToken: string, handoverId: string):
     accessToken,
   });
 }
+
+export interface ConversationItem {
+  id: string;
+  campus_id: string;
+  report_id: string;
+  other_participant_id: string;
+  other_participant_name: string;
+  unread_count: number;
+  last_message_at: string | null;
+  created_at: string;
+}
+
+export interface MessageItem {
+  id: string;
+  conversation_id: string;
+  sender_id: string | null;
+  body: string;
+  attachment_url: string | null;
+  is_read: boolean;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  event_type: string;
+  is_mandatory: boolean;
+  title: string;
+  body: string;
+  read_at: string | null;
+  created_at: string;
+}
+
+export function fetchConversations(accessToken: string, signal?: AbortSignal): Promise<ConversationItem[]> {
+  return apiRequest<ConversationItem[]>("/conversations", { accessToken, signal });
+}
+
+export function fetchMessages(
+  accessToken: string,
+  conversationId: string,
+  signal?: AbortSignal
+): Promise<PaginatedReports<MessageItem>> {
+  return apiRequest<PaginatedReports<MessageItem>>(`/conversations/${conversationId}/messages`, {
+    accessToken,
+    signal,
+  });
+}
+
+export function sendMessage(
+  accessToken: string,
+  conversationId: string,
+  body: string
+): Promise<MessageItem> {
+  return apiRequest<MessageItem>(`/conversations/${conversationId}/messages`, {
+    method: "POST",
+    accessToken,
+    body: JSON.stringify({ body }),
+  });
+}
+
+export function markConversationRead(
+  accessToken: string,
+  conversationId: string
+): Promise<{ marked_read: number }> {
+  return apiRequest<{ marked_read: number }>(`/conversations/${conversationId}/read`, {
+    method: "POST",
+    accessToken,
+  });
+}
+
+export function blockUser(accessToken: string, targetUserId: string): Promise<void> {
+  return apiRequest<void>(`/users/${targetUserId}/block`, {
+    method: "POST",
+    accessToken,
+  });
+}
+
+export function reportMessage(
+  accessToken: string,
+  messageId: string,
+  reason: string
+): Promise<{ id: string }> {
+  return apiRequest<{ id: string }>(`/messages/${messageId}/report`, {
+    method: "POST",
+    accessToken,
+    body: JSON.stringify({ reason }),
+  });
+}
+
+export function fetchNotifications(
+  accessToken: string,
+  signal?: AbortSignal
+): Promise<PaginatedReports<NotificationItem>> {
+  return apiRequest<PaginatedReports<NotificationItem>>("/notifications", { accessToken, signal });
+}
+
+export function fetchUnreadNotificationCount(
+  accessToken: string,
+  signal?: AbortSignal
+): Promise<{ unread_count: number }> {
+  return apiRequest<{ unread_count: number }>("/notifications/unread-count", { accessToken, signal });
+}
+
+export function markNotificationRead(accessToken: string, notificationId: string): Promise<NotificationItem> {
+  return apiRequest<NotificationItem>(`/notifications/${notificationId}/read`, {
+    method: "POST",
+    accessToken,
+  });
+}
+
+export function markAllNotificationsRead(accessToken: string): Promise<{ marked_read: number }> {
+  return apiRequest<{ marked_read: number }>("/notifications/read-all", {
+    method: "POST",
+    accessToken,
+  });
+}

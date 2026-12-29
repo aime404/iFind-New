@@ -3,10 +3,13 @@ import { Card, DataTable, StatusBadge } from "../components/ui/AdminPrimitives";
 import {
   adminLogin,
   decideAdminClaim,
+  decideMessageReport,
   decideVerificationApplication,
   fetchAdminClaims,
+  fetchMessageReports,
   fetchVerificationQueue,
   type AdminClaim,
+  type AdminMessageReport,
   type VerificationAppAdmin,
 } from "../lib/api";
 
@@ -300,20 +303,83 @@ export function CustodyConsolePage() {
 }
 
 export function CampusPolicyPage() {
+  const [token] = useState<string | null>(() => window.localStorage.getItem(ADMIN_TOKEN_KEY));
+  const [reports, setReports] = useState<AdminMessageReport[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadReports = useCallback(async (authToken: string, signal?: AbortSignal) => {
+    try {
+      const res = await fetchMessageReports(authToken, signal);
+      setReports(res);
+      setError(null);
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      setError(err instanceof Error ? err.message : "Failed to load reported messages.");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!token) return;
+    const controller = new AbortController();
+    void loadReports(token, controller.signal);
+    return () => controller.abort();
+  }, [loadReports, token]);
+
   return (
     <Card className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">Campus Management, Legal Holds &amp; Audit</h1>
+        <h1 className="text-xl font-bold">Campus Moderation, Legal Holds &amp; Audit</h1>
         <StatusBadge label="Super Admin / Campus Admin" tone="indigo" />
       </div>
       <p className="text-sm text-slate-600">
-        Manages campus administrator assignments, legal-hold placement/release, and immutable audit
-        log inspection.
+        Reviews reported messages within campus scope while preserving user privacy.
       </p>
-      <DataTable
-        headers={["Timestamp", "Actor", "Action", "Campus", "Entity"]}
-        emptyMessage="Audit and policy tables connect in Milestones 4–10."
-      />
+      {error && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-700">
+          {error}
+        </div>
+      )}
+      {!token ? (
+        <p className="text-sm text-slate-500">Sign in on the Institutional Eligibility Review page first.</p>
+      ) : reports.length === 0 ? (
+        <DataTable
+          headers={["Report ID", "Reason", "Message", "Status", "Action"]}
+          emptyMessage="No reported messages in your campus scope."
+        />
+      ) : (
+        <div className="space-y-3">
+          {reports.map((r) => (
+            <div key={r.id} className="rounded-lg border border-slate-200 bg-white p-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-xs text-slate-600">{r.id}</span>
+                <StatusBadge label={r.moderation_status} tone="amber" />
+              </div>
+              <p className="text-xs text-slate-700">
+                <span className="font-semibold">Reason:</span> {r.reason}
+              </p>
+              <p className="rounded bg-slate-50 p-2 text-xs text-slate-700">{r.message_body}</p>
+              {r.moderation_status === "pending" && (
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void decideMessageReport(token, r.id, "action_taken").then(() => loadReports(token))}
+                    className="rounded-lg bg-rose-600 px-3 py-1 text-xs font-semibold text-white"
+                  >
+                    Take Action
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void decideMessageReport(token, r.id, "dismissed").then(() => loadReports(token))}
+                    className="rounded-lg bg-slate-600 px-3 py-1 text-xs font-semibold text-white"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </Card>
   );
 }
