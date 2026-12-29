@@ -6,7 +6,9 @@ import {
   fetchCategories,
   fetchPublicReportDetail,
   fetchPublicReports,
+  fetchReportMatches,
   type CategoryItem,
+  type MatchSuggestion,
   type ReportPublic,
 } from "../lib/api";
 import { Card } from "../components/ui/Card";
@@ -32,6 +34,7 @@ export function DiscoverPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedReport, setSelectedReport] = useState<ReportPublic | null>(null);
+  const [selectedMatches, setSelectedMatches] = useState<MatchSuggestion[]>([]);
 
   const loadReports = useCallback(
     async (nextOffset: number, signal?: AbortSignal) => {
@@ -85,10 +88,15 @@ export function DiscoverPage() {
 
   const openDetail = async (item: ReportPublic) => {
     try {
-      const detail = await fetchPublicReportDetail(item.id, item.campus_id);
+      const [detail, matches] = await Promise.all([
+        fetchPublicReportDetail(item.id, item.campus_id),
+        fetchReportMatches(item.id, item.campus_id).catch(() => []),
+      ]);
       setSelectedReport(detail);
+      setSelectedMatches(matches);
     } catch {
       setSelectedReport(item);
+      setSelectedMatches([]);
     }
   };
 
@@ -231,6 +239,36 @@ export function DiscoverPage() {
             </div>
           </div>
           <p className="text-xs italic text-slate-500">{t("rule.publicRedaction")}</p>
+          {selectedReport.images && selectedReport.images.length > 0 && (
+            <div className="flex flex-wrap gap-3 pt-2">
+              {selectedReport.images.map((img) => (
+                <img
+                  key={img.id}
+                  src={img.image_url}
+                  alt={selectedReport.title}
+                  className="h-24 w-24 rounded-lg border border-slate-200 object-cover"
+                />
+              ))}
+            </div>
+          )}
+          <div className="border-t border-slate-200 pt-3">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Advisory Smart Matching Suggestions (Never Proves Ownership)
+            </h4>
+            {selectedMatches.length === 0 ? (
+              <p className="mt-1 text-xs text-slate-500">No advisory matches computed yet.</p>
+            ) : (
+              <ul className="mt-2 space-y-2">
+                {selectedMatches.map((m) => (
+                  <li key={m.id} className="rounded-lg bg-slate-50 p-2.5 text-xs text-slate-700">
+                    <span className="font-semibold">{m.matched_report_title}</span> (
+                    {m.matched_report_type.toUpperCase()}) · {m.matched_approximate_location} ·
+                    Score {(m.combined_score * 100).toFixed(0)}% ({m.algorithm_version})
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </Card>
       )}
 

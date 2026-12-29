@@ -49,3 +49,16 @@ class AuthTokenResponse(BaseModel):
     token_type: str = "bearer"
     expires_in: int
     user: AuthUserSummary
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(min_length=16, max_length=255)
+
+
+class ResendVerificationRequest(BaseModel):
+    email: EmailStr | None = None
+
+
+class EmailVerificationResult(BaseModel):
+    verified: bool
+    message: str

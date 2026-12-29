@@ -4,9 +4,19 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, status
 
-from app.core.dependencies import get_uow
+from app.core.dependencies import get_optional_current_user, get_uow
 from app.database.session import UnitOfWork
-from app.modules.auth.schemas import AuthTokenResponse, LoginRequest, LogoutRequest, RefreshRequest, RegisterRequest
+from app.models.identity import User
+from app.modules.auth.schemas import (
+    AuthTokenResponse,
+    EmailVerificationResult,
+    LoginRequest,
+    LogoutRequest,
+    RefreshRequest,
+    RegisterRequest,
+    ResendVerificationRequest,
+    VerifyEmailRequest,
+)
 from app.modules.auth.service import AuthService
 
 auth_router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -61,3 +71,28 @@ def logout(
 ) -> None:
     AuthService.logout(uow.session, payload.refresh_token)
     uow.commit()
+
+
+@auth_router.post("/verify-email", response_model=EmailVerificationResult)
+def verify_email(
+    payload: VerifyEmailRequest,
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
+) -> EmailVerificationResult:
+    res = AuthService.verify_email(uow.session, payload.token)
+    uow.commit()
+    return res
+
+
+@auth_router.post("/verify-email/resend", status_code=status.HTTP_202_ACCEPTED)
+def resend_verification(
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
+    current_user: Annotated[User | None, Depends(get_optional_current_user)] = None,
+    payload: ResendVerificationRequest | None = None,
+) -> dict[str, str]:
+    AuthService.resend_verification(
+        uow.session,
+        current_user=current_user,
+        email=str(payload.email) if payload and payload.email else None,
+    )
+    uow.commit()
+    return {"status": "accepted"}

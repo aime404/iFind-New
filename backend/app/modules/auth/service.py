@@ -1,12 +1,14 @@
 """Authentication, registration, and session rotation service sharing caller UnitOfWork."""
 
+import secrets
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session, joinedload
 
+from app.background import OutboxService
 from app.core.config import get_settings
-from app.core.errors import ConflictError, ForbiddenError, NotFoundError, UnauthorizedError
+from app.core.errors import ConflictError, ForbiddenError, GoneError, NotFoundError, UnauthorizedError
 from app.core.security import (
     create_access_token,
     generate_refresh_token,
@@ -18,9 +20,15 @@ from app.core.security import (
 from app.database.base import utc_now
 from app.models.campus import Campus
 from app.models.communications import NotificationPreference
-from app.models.identity import Role, User, UserIdentifier, UserSession
+from app.models.identity import EmailVerificationToken, Role, User, UserIdentifier, UserSession
 from app.modules.audit import AuditService
-from app.modules.auth.schemas import AuthTokenResponse, AuthUserSummary, LoginRequest, RegisterRequest
+from app.modules.auth.schemas import (
+    AuthTokenResponse,
+    AuthUserSummary,
+    EmailVerificationResult,
+    LoginRequest,
+    RegisterRequest,
+)
 
 
 def _to_user_summary(user: User, role_name: str) -> AuthUserSummary:
@@ -149,6 +157,12 @@ class AuthService:
             metadata={"account_type": payload.account_type},
             ip_address=ip_address,
         )
+        AuthService._issue_email_verification_token(
+            db,
+            user_id=user.id,
+            target_email=norm_email,
+            purpose="initial_verification",
+        )
         return _issue_session_tokens(
             db,
             user=user,
@@ -257,3 +271,121 @@ class AuthService:
         if session_row is not None and session_row.revoked_at is None:
             session_row.revoked_at = utc_now()
             db.flush()
+
+    @staticmethod
+    def _issue_email_verification_token(
+        db: Session,
+        *,
+        user_id,
+        target_email: str,
+        purpose: str = "initial_verification",
+    ) -> EmailVerificationToken:
+        now = utc_now()
+        db.execute(
+            update(EmailVerificationToken)
+            .where(
+                EmailVerificationToken.user_id == user_id,
+                EmailVerificationToken.token_purpose == purpose,
+                EmailVerificationToken.used_at.is_(None),
+                EmailVerificationToken.invalidated_at.is_(None),
+            )
+            .values(invalidated_at=now)
+        )
+        raw_token = secrets.token_urlsafe(32)
+        token_row = EmailVerificationToken(
+            user_id=user_id,
+            target_email=target_email,
+            token_purpose=purpose,
+            token_hash=hash_refresh_token(raw_token),
+            expires_at=now + timedelta(hours=24),
+        )
+        db.add(token_row)
+        db.flush()
+        OutboxService.enqueue_job(
+            db,
+            job_type="email_verification",
+            idempotency_key=f"email_verify:{token_row.id}",
+            payload={"to_email": target_email, "verification_token": raw_token, "purpose": purpose},
+        )
+        return token_row
+
+    @staticmethod
+    def verify_email(db: Session, raw_token: str) -> EmailVerificationResult:
+        token_hash = hash_refresh_token(raw_token)
+        token_row = db.execute(
+            select(EmailVerificationToken).where(EmailVerificationToken.token_hash == token_hash)
+        ).scalar_one_or_none()
+        if token_row is None or token_row.invalidated_at is not None:
+            raise ConflictError("Verification token is invalid or superseded.")
+        if token_row.used_at is not None:
+            raise ConflictError("Verification token has already been used.")
+        now = utc_now()
+        if token_row.expires_at <= now:
+            raise GoneError("Verification token has expired.")
+
+        token_row.used_at = now
+        norm_email = normalize_identifier("email", token_row.target_email)
+        identifier = db.execute(
+            select(UserIdentifier).where(
+                UserIdentifier.user_id == token_row.user_id,
+                UserIdentifier.identifier_type == "email",
+                UserIdentifier.identifier_normalized == norm_email,
+            )
+        ).scalar_one_or_none()
+        if identifier is not None:
+            identifier.is_verified = True
+            identifier.verified_at = now
+
+        db.flush()
+        AuditService.record_event(
+            db,
+            action="EMAIL_VERIFIED",
+            entity_type="user",
+            entity_id=token_row.user_id,
+            actor_id=token_row.user_id,
+        )
+        return EmailVerificationResult(verified=True, message="Email address verified.")
+
+    @staticmethod
+    def resend_verification(
+        db: Session,
+        *,
+        current_user: User | None,
+        email: str | None = None,
+    ) -> None:
+        target_user_id = current_user.id if current_user is not None else None
+        target_email: str | None = None
+        if current_user is not None:
+            target_email = db.execute(
+                select(UserIdentifier.identifier_normalized).where(
+                    UserIdentifier.user_id == current_user.id,
+                    UserIdentifier.identifier_type == "email",
+                    UserIdentifier.is_primary.is_(True),
+                )
+            ).scalar_one_or_none()
+        elif email:
+            norm = normalize_identifier("email", email)
+            ident = db.execute(
+                select(UserIdentifier).where(
+                    UserIdentifier.identifier_type == "email",
+                    UserIdentifier.identifier_normalized == norm,
+                )
+            ).scalar_one_or_none()
+            if ident is not None:
+                target_user_id = ident.user_id
+                target_email = ident.identifier_normalized
+
+        if target_user_id is not None and target_email is not None:
+            AuthService._issue_email_verification_token(
+                db,
+                user_id=target_user_id,
+                target_email=target_email,
+                purpose="initial_verification",
+            )
+            AuditService.record_event(
+                db,
+                action="EMAIL_VERIFICATION_RESENT",
+                entity_type="user",
+                entity_id=target_user_id,
+                actor_id=target_user_id,
+            )

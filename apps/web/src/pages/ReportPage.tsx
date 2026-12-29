@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useLocale } from "../i18n/LocaleContext";
 import { useAuth } from "../auth/AuthContext";
 import {
+  attachReportImage,
   createReport,
   fetchCampuses,
   fetchCategories,
@@ -28,6 +29,7 @@ export function ReportPage() {
   const [distinguishingFeatures, setDistinguishingFeatures] = useState("");
   const [approximateLocation, setApproximateLocation] = useState("");
   const [eventDate, setEventDate] = useState(() => new Date().toISOString().slice(0, 16));
+  const [photoUrl, setPhotoUrl] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,11 +71,21 @@ export function ReportPage() {
         approximate_location: approximateLocation,
         event_date: new Date(eventDate).toISOString(),
       });
+      if (photoUrl.trim()) {
+        await attachReportImage(accessToken, created.id, {
+          cloudinary_public_id: `ifind/reports/${created.id}-0`,
+          image_url: photoUrl.trim(),
+          mime_type: "image/jpeg",
+          file_size_bytes: 102400,
+          display_order: 0,
+        });
+      }
       setCreatedId(created.id);
       setTitle("");
       setDescription("");
       setDistinguishingFeatures("");
       setApproximateLocation("");
+      setPhotoUrl("");
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : t("state.error"));
     } finally {
@@ -200,6 +212,15 @@ export function ReportPage() {
           value={distinguishingFeatures}
           onChange={(e) => setDistinguishingFeatures(e.target.value)}
           rows={3}
+        />
+
+        <Input
+          id="report-photo-url"
+          label="Public Photo URL (Optional — Cloudinary / Validated JPEG, PNG, WebP)"
+          type="url"
+          value={photoUrl}
+          onChange={(e) => setPhotoUrl(e.target.value)}
+          placeholder="https://res.cloudinary.com/..."
         />
 
         <Button type="submit" disabled={submitting || !campusId || !categoryId}>

@@ -1,4 +1,4 @@
-"""Lost & found report REST endpoints (/api/v1/reports/*)."""
+"""Lost & found report REST endpoints (/api/v1/reports/* and image moderation)."""
 
 import uuid
 from typing import Annotated
@@ -17,11 +17,19 @@ from app.core.dependencies import (
 from app.core.scope import CampusScopeContext, RoleName
 from app.database.session import UnitOfWork
 from app.models.identity import User
-from app.modules.reports.schemas import CreateReportRequest, ReportOwnOut, ReportPublicOut
+from app.modules.reports.schemas import (
+    AttachReportImageRequest,
+    CreateReportRequest,
+    ModerateReportImageRequest,
+    ReportImageOut,
+    ReportOwnOut,
+    ReportPublicOut,
+    UploadSignatureResponse,
+)
 from app.modules.reports.service import ReportService
 from app.schemas.common import PaginatedResponse, PaginationParams
 
-reports_router = APIRouter(prefix="/reports", tags=["Reports"])
+reports_router = APIRouter(tags=["Reports"])
 
 
 def _scope_for_public_or_user(
@@ -41,7 +49,14 @@ def _scope_for_public_or_user(
     return ReportService.resolve_public_scope(db, campus_id=campus_id)
 
 
-@reports_router.post("", response_model=ReportOwnOut, status_code=status.HTTP_201_CREATED)
+@reports_router.post("/reports/upload-signature", response_model=UploadSignatureResponse)
+def get_upload_signature(
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> UploadSignatureResponse:
+    return ReportService.build_upload_signature()
+
+
+@reports_router.post("/reports", response_model=ReportOwnOut, status_code=status.HTTP_201_CREATED)
 def create_report(
     payload: CreateReportRequest,
     current_user: Annotated[User, Depends(get_current_user)],
@@ -58,7 +73,49 @@ def create_report(
     return res
 
 
-@reports_router.get("/me", response_model=PaginatedResponse[ReportOwnOut])
+@reports_router.post(
+    "/reports/{report_id}/images",
+    response_model=ReportImageOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def attach_report_image(
+    report_id: uuid.UUID,
+    payload: AttachReportImageRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    scope: Annotated[CampusScopeContext, Depends(get_actor_campus_scope)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
+) -> ReportImageOut:
+    res = ReportService.attach_report_image(
+        uow.session,
+        current_user=current_user,
+        scope=scope,
+        report_id=report_id,
+        payload=payload,
+    )
+    uow.commit()
+    return res
+
+
+@reports_router.post("/admin/report-images/{image_id}/moderate", response_model=ReportImageOut)
+def moderate_report_image(
+    image_id: uuid.UUID,
+    payload: ModerateReportImageRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    scope: Annotated[CampusScopeContext, Depends(get_actor_campus_scope)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
+) -> ReportImageOut:
+    res = ReportService.moderate_report_image(
+        uow.session,
+        admin_user=current_user,
+        scope=scope,
+        image_id=image_id,
+        payload=payload,
+    )
+    uow.commit()
+    return res
+
+
+@reports_router.get("/reports/me", response_model=PaginatedResponse[ReportOwnOut])
 def list_my_reports(
     current_user: Annotated[User, Depends(get_current_user)],
     scope: Annotated[CampusScopeContext, Depends(get_actor_campus_scope)],
@@ -73,7 +130,7 @@ def list_my_reports(
     )
 
 
-@reports_router.get("", response_model=PaginatedResponse[ReportPublicOut])
+@reports_router.get("/reports", response_model=PaginatedResponse[ReportPublicOut])
 def list_reports(
     pagination: Annotated[PaginationParams, Depends(get_pagination_params)],
     db: Annotated[Session, Depends(get_db_session)],
@@ -95,7 +152,7 @@ def list_reports(
     )
 
 
-@reports_router.get("/{report_id}", response_model=ReportPublicOut)
+@reports_router.get("/reports/{report_id}", response_model=ReportPublicOut)
 def get_report(
     report_id: uuid.UUID,
     db: Annotated[Session, Depends(get_db_session)],

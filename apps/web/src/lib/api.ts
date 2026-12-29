@@ -46,6 +46,13 @@ export interface UserProfile extends AuthUser {
   }>;
 }
 
+export interface ReportImage {
+  id: string;
+  image_url: string;
+  moderation_status: string;
+  display_order: number;
+}
+
 export interface ReportPublic {
   id: string;
   campus_id: string;
@@ -57,6 +64,20 @@ export interface ReportPublic {
   event_date: string;
   listing_status: string;
   created_at: string;
+  images: ReportImage[];
+}
+
+export interface MatchSuggestion {
+  id: string;
+  matched_report_id: string;
+  matched_report_title: string;
+  matched_report_type: string;
+  matched_approximate_location: string;
+  similarity_score: number;
+  contextual_score: number;
+  combined_score: number;
+  algorithm_version: string;
+  advisory_only: boolean;
 }
 
 export interface ReportOwn extends ReportPublic {
@@ -224,4 +245,56 @@ export function fetchMyReports(
   signal?: AbortSignal
 ): Promise<PaginatedReports<ReportOwn>> {
   return apiRequest<PaginatedReports<ReportOwn>>("/reports/me", { accessToken, signal });
+}
+
+export function verifyEmailToken(token: string): Promise<{ verified: boolean; message: string }> {
+  return apiRequest<{ verified: boolean; message: string }>("/auth/verify-email", {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
+}
+
+export function resendEmailVerification(accessToken: string): Promise<{ status: string }> {
+  return apiRequest<{ status: string }>("/auth/verify-email/resend", {
+    method: "POST",
+    accessToken,
+  });
+}
+
+export function submitVerificationApplication(
+  accessToken: string,
+  payload: { submitted_data: Record<string, unknown>; supporting_docs: string[] }
+): Promise<{ id: string; status: string }> {
+  return apiRequest<{ id: string; status: string }>("/users/me/verification-applications", {
+    method: "POST",
+    accessToken,
+    body: JSON.stringify(payload),
+  });
+}
+
+export function attachReportImage(
+  accessToken: string,
+  reportId: string,
+  payload: {
+    cloudinary_public_id: string;
+    image_url: string;
+    mime_type: string;
+    file_size_bytes: number;
+    display_order?: number;
+  }
+): Promise<ReportImage> {
+  return apiRequest<ReportImage>(`/reports/${reportId}/images`, {
+    method: "POST",
+    accessToken,
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchReportMatches(
+  reportId: string,
+  campusId?: string,
+  signal?: AbortSignal
+): Promise<MatchSuggestion[]> {
+  const query = campusId ? `?campus_id=${encodeURIComponent(campusId)}` : "";
+  return apiRequest<MatchSuggestion[]>(`/reports/${reportId}/matches${query}`, { signal });
 }

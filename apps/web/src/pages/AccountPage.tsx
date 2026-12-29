@@ -7,7 +7,10 @@ import {
   fetchMyReports,
   loginUser,
   registerUser,
+  resendEmailVerification,
+  submitVerificationApplication,
   updateMyProfile,
+  verifyEmailToken,
   type CampusItem,
   type ReportOwn,
   type UserProfile,
@@ -47,6 +50,12 @@ export function AccountPage() {
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
+
+  const [verifyTokenInput, setVerifyTokenInput] = useState("");
+  const [verifyStatusMsg, setVerifyStatusMsg] = useState<string | null>(null);
+  const [instIdNumber, setInstIdNumber] = useState("");
+  const [instFaculty, setInstFaculty] = useState("");
+  const [instAppMsg, setInstAppMsg] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -208,6 +217,100 @@ export function AccountPage() {
               </ul>
             </div>
           )}
+        </Card>
+
+        <Card className="space-y-4">
+          <h2 className="text-lg font-bold text-slate-900">Email &amp; Institutional Verification</h2>
+          <p className="text-xs text-slate-500">
+            Email verification confirms your email address only. Institutional eligibility is
+            reviewed manually by Campus Admins; unlimited reapplications are supported.
+          </p>
+          {verifyStatusMsg && <SuccessState message={verifyStatusMsg} />}
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-[220px] flex-1">
+              <Input
+                id="verify-email-token"
+                label="Email Verification Token"
+                value={verifyTokenInput}
+                onChange={(e) => setVerifyTokenInput(e.target.value)}
+                placeholder="Paste verification token"
+              />
+            </div>
+            <Button
+              type="button"
+              onClick={async () => {
+                setVerifyStatusMsg(null);
+                setProfileError(null);
+                try {
+                  const res = await verifyEmailToken(verifyTokenInput);
+                  setVerifyStatusMsg(res.message);
+                  setVerifyTokenInput("");
+                  const refreshed = await fetchMyProfile(accessToken);
+                  setProfile(refreshed);
+                } catch (err: unknown) {
+                  setProfileError(err instanceof Error ? err.message : t("state.error"));
+                }
+              }}
+              disabled={!verifyTokenInput.trim()}
+            >
+              Verify Email
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={async () => {
+                setVerifyStatusMsg(null);
+                await resendEmailVerification(accessToken);
+                setVerifyStatusMsg("Verification email queued.");
+              }}
+            >
+              Resend Email
+            </Button>
+          </div>
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setInstAppMsg(null);
+              setProfileError(null);
+              try {
+                const res = await submitVerificationApplication(accessToken, {
+                  submitted_data: {
+                    institutional_id: instIdNumber,
+                    faculty_or_department: instFaculty,
+                  },
+                  supporting_docs: [],
+                });
+                setInstAppMsg(`Application submitted (${res.id}). You will be notified when decided.`);
+                setInstIdNumber("");
+                setInstFaculty("");
+              } catch (err: unknown) {
+                setProfileError(err instanceof Error ? err.message : t("state.error"));
+              }
+            }}
+            className="grid grid-cols-1 gap-4 border-t border-slate-200 pt-4 md:grid-cols-2"
+          >
+            <Input
+              id="inst-id-number"
+              label="Student / Staff ID Number"
+              value={instIdNumber}
+              onChange={(e) => setInstIdNumber(e.target.value)}
+              required
+            />
+            <Input
+              id="inst-faculty"
+              label="Faculty / Department"
+              value={instFaculty}
+              onChange={(e) => setInstFaculty(e.target.value)}
+              required
+            />
+            <div className="md:col-span-2">
+              {instAppMsg && <SuccessState message={instAppMsg} />}
+              <Button type="submit" variant="secondary">
+                Submit Institutional Verification Application
+              </Button>
+            </div>
+          </form>
         </Card>
 
         <Card className="space-y-3">
