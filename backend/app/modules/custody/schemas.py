@@ -34,6 +34,8 @@ class CustodyRecordOut(BaseModel):
     storage_location: str
     custody_status: str
     received_at: datetime
+    retention_due_at: datetime | None = None
+    is_overdue: bool = False
 
 
 class AcknowledgeReceiptRequest(BaseModel):

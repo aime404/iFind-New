@@ -2,13 +2,17 @@
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from app.background.outbox import ClaimedJob
 from app.database.base import utc_now
-from app.models.communications import NotificationDelivery
+from app.models.communications import Conversation, NotificationDelivery
+from app.models.governance import LegalHold, LegalHoldScopeTarget
+from app.models.identity import User
+from app.modules.audit import AuditService
 from app.modules.notifications.email import send_resend_email
+from app.modules.users.service import UserService
 
 
 def handle_email_verification_job(db: Session, job: ClaimedJob) -> None:
@@ -65,3 +69,75 @@ def handle_notification_email_job(db: Session, job: ClaimedJob) -> None:
             if delivery.status == "delivered":
                 delivery.delivered_at = now
             db.flush()
+
+
+def handle_deactivation_finalize_job(db: Session, job: ClaimedJob) -> None:
+    """Finalize account deletion after 7-day grace, serializing on User FOR UPDATE and honoring legal holds."""
+    raw_user_id = job.payload.get("user_id")
+    if not raw_user_id:
+        return
+    user_id = uuid.UUID(str(raw_user_id))
+    user = db.execute(select(User).where(User.id == user_id).with_for_update()).scalar_one_or_none()
+    if user is None:
+        return
+
+    now = utc_now()
+    if (
+        user.account_status != "deactivation_pending"
+        or user.deactivation_effective_at is None
+        or user.deactivation_effective_at > now
+    ):
+        return
+
+    obligations = UserService.find_unresolved_obligations(db, user.id)
+    if obligations:
+        AuditService.record_event(
+            db,
+            action="ACCOUNT_DEACTIVATION_BLOCKED_OBLIGATIONS",
+            entity_type="user",
+            entity_id=user.id,
+            campus_id=user.primary_campus_id,
+            actor_id=None,
+            metadata={"obligations": obligations},
+        )
+        return
+
+    active_hold = db.execute(
+        select(LegalHoldScopeTarget.id)
+        .join(LegalHold, LegalHold.id == LegalHoldScopeTarget.legal_hold_id)
+        .where(
+            LegalHold.status == "active",
+            LegalHoldScopeTarget.entity_type == "user",
+            LegalHoldScopeTarget.entity_id == user.id,
+        )
+        .limit(1)
+    ).scalar_one_or_none()
+    if active_hold is not None:
+        AuditService.record_event(
+            db,
+            action="ACCOUNT_DEACTIVATION_HELD_BY_LEGAL_HOLD",
+            entity_type="user",
+            entity_id=user.id,
+            campus_id=user.primary_campus_id,
+            actor_id=None,
+            metadata={"legal_hold_target_id": str(active_hold)},
+        )
+        return
+
+    campus_id = user.primary_campus_id
+    AuditService.record_event(
+        db,
+        action="ACCOUNT_DEACTIVATION_FINALIZED",
+        entity_type="user",
+        entity_id=user.id,
+        campus_id=campus_id,
+        actor_id=None,
+        metadata={"pseudonymized_user_id": str(user.id)},
+    )
+    db.execute(
+        delete(Conversation).where(
+            or_(Conversation.participant_low_id == user.id, Conversation.participant_high_id == user.id)
+        )
+    )
+    db.delete(user)
+    db.flush()

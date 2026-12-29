@@ -20,6 +20,7 @@ from app.modules.claims.schemas import (
     ClaimAppealOut,
     ClaimDecisionOut,
     ClaimOut,
+    DecideClaimAppealRequest,
     DecideClaimRequest,
     SubmitClaimAppealRequest,
     SubmitClaimRequest,
@@ -124,6 +125,42 @@ def submit_claim_appeal(
         current_user=current_user,
         scope=scope,
         claim_id=claim_id,
+        payload=payload,
+    )
+    uow.commit()
+    return res
+
+
+@claims_router.get("/admin/claim-appeals", response_model=PaginatedResponse[ClaimAppealOut])
+def list_admin_claim_appeals(
+    scope: Annotated[CampusScopeContext, Depends(get_actor_campus_scope)],
+    pagination: Annotated[PaginationParams, Depends(get_pagination_params)],
+    db: Annotated[Session, Depends(get_db_session)],
+    status_filter: Annotated[str | None, Query(alias="status")] = None,
+    campus_id: Annotated[uuid.UUID | None, Query()] = None,
+) -> PaginatedResponse[ClaimAppealOut]:
+    return ClaimService.list_admin_appeals(
+        db,
+        scope=scope,
+        pagination=pagination,
+        status_filter=status_filter,
+        campus_id=campus_id,
+    )
+
+
+@claims_router.post("/admin/claim-appeals/{appeal_id}/decide", response_model=ClaimAppealOut)
+def decide_claim_appeal(
+    appeal_id: uuid.UUID,
+    payload: DecideClaimAppealRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    scope: Annotated[CampusScopeContext, Depends(get_actor_campus_scope)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
+) -> ClaimAppealOut:
+    res = ClaimService.decide_appeal(
+        uow.session,
+        admin_user=current_user,
+        scope=scope,
+        appeal_id=appeal_id,
         payload=payload,
     )
     uow.commit()

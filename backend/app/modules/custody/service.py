@@ -70,6 +70,12 @@ def _has_active_custody_auth(
 
 
 def _to_custody_out(c: CustodyRecord) -> CustodyRecordOut:
+    now = utc_now()
+    is_overdue = bool(
+        c.retention_due_at is not None
+        and c.retention_due_at <= now
+        and c.custody_status == "in_custody"
+    )
     return CustodyRecordOut(
         id=c.id,
         campus_id=c.campus_id,
@@ -85,6 +91,8 @@ def _to_custody_out(c: CustodyRecord) -> CustodyRecordOut:
         storage_location=c.storage_location,
         custody_status=c.custody_status,
         received_at=c.received_at,
+        retention_due_at=c.retention_due_at,
+        is_overdue=is_overdue,
     )
 
 
@@ -461,6 +469,42 @@ class CustodyService:
                 is_mandatory=True,
             )
         return _to_handover_out(db, handover)
+
+    @staticmethod
+    def list_custody_records(
+        db: Session,
+        *,
+        scope: CampusScopeContext,
+        campus_id: uuid.UUID | None = None,
+        status_filter: str | None = None,
+        overdue_only: bool = False,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[CustodyRecordOut]:
+        if scope.role not in ("admin", "super_admin", "staff"):
+            raise ForbiddenError("Custody inventory listing is restricted to authorized personnel.")
+        repo = _CustodyRepo(db, scope)
+        stmt = select(CustodyRecord)
+        if not scope.institution_wide:
+            stmt = stmt.where(CustodyRecord.campus_id.in_(scope.allowed_campus_ids))
+        if campus_id is not None:
+            scope.assert_campus_allowed(campus_id)
+            stmt = stmt.where(CustodyRecord.campus_id == campus_id)
+        if status_filter is not None:
+            stmt = stmt.where(CustodyRecord.custody_status == status_filter)
+        if overdue_only:
+            stmt = stmt.where(
+                CustodyRecord.custody_status == "in_custody",
+                CustodyRecord.retention_due_at.is_not(None),
+                CustodyRecord.retention_due_at <= utc_now(),
+            )
+        _ = repo  # campus scope verified via scope.allowed_campus_ids / assert_campus_allowed
+        rows = (
+            db.execute(stmt.order_by(CustodyRecord.received_at.desc()).limit(limit).offset(offset))
+            .scalars()
+            .all()
+        )
+        return [_to_custody_out(c) for c in rows]
 
     @staticmethod
     def cancel_handover(

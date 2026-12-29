@@ -18,6 +18,7 @@ from app.modules.claims.schemas import (
     ClaimDecisionOut,
     ClaimEvidenceOut,
     ClaimOut,
+    DecideClaimAppealRequest,
     DecideClaimRequest,
     SubmitClaimAppealRequest,
     SubmitClaimRequest,
@@ -359,7 +360,139 @@ class ClaimService:
         return ClaimAppealOut(
             id=appeal.id,
             claim_id=appeal.claim_id,
+            campus_id=claim.campus_id,
+            appellant_id=appeal.appellant_id,
             status=appeal.status,
             reason=appeal.reason,
+            assigned_reviewer_id=appeal.assigned_reviewer_id,
+            decision_notes=appeal.decision_notes,
             created_at=appeal.created_at,
+            decided_at=appeal.decided_at,
+        )
+
+    @staticmethod
+    def list_admin_appeals(
+        db: Session,
+        *,
+        scope: CampusScopeContext,
+        pagination: PaginationParams,
+        status_filter: str | None = None,
+        campus_id: uuid.UUID | None = None,
+    ) -> PaginatedResponse[ClaimAppealOut]:
+        if scope.role not in ("admin", "super_admin"):
+            raise ForbiddenError("Only an authorized Admin or Super Admin may list claim appeals.")
+        stmt = (
+            select(ClaimAppeal, Claim.campus_id)
+            .join(Claim, ClaimAppeal.claim_id == Claim.id)
+        )
+        if not scope.institution_wide:
+            stmt = stmt.where(Claim.campus_id.in_(scope.allowed_campus_ids))
+        if campus_id is not None:
+            scope.assert_campus_allowed(campus_id)
+            stmt = stmt.where(Claim.campus_id == campus_id)
+        if status_filter is not None:
+            stmt = stmt.where(ClaimAppeal.status == status_filter)
+        rows = db.execute(stmt.order_by(ClaimAppeal.created_at.desc())).all()
+        total = len(rows)
+        paged = rows[pagination.offset : pagination.offset + pagination.limit]
+        return PaginatedResponse(
+            items=[
+                ClaimAppealOut(
+                    id=a.id,
+                    claim_id=a.claim_id,
+                    campus_id=c_id,
+                    appellant_id=a.appellant_id,
+                    status=a.status,
+                    reason=a.reason,
+                    assigned_reviewer_id=a.assigned_reviewer_id,
+                    decision_notes=a.decision_notes,
+                    created_at=a.created_at,
+                    decided_at=a.decided_at,
+                )
+                for a, c_id in paged
+            ],
+            total=total,
+            limit=pagination.limit,
+            offset=pagination.offset,
+            has_next=(pagination.offset + len(paged)) < total,
+        )
+
+    @staticmethod
+    def decide_appeal(
+        db: Session,
+        *,
+        admin_user: User,
+        scope: CampusScopeContext,
+        appeal_id: uuid.UUID,
+        payload: DecideClaimAppealRequest,
+    ) -> ClaimAppealOut:
+        if scope.role not in ("admin", "super_admin"):
+            raise ForbiddenError("Only an authorized Admin or Super Admin may decide claim appeals.")
+
+        appeal = db.execute(
+            select(ClaimAppeal).where(ClaimAppeal.id == appeal_id).with_for_update()
+        ).scalar_one_or_none()
+        if appeal is None:
+            from app.core.errors import NotFoundError
+
+            raise NotFoundError("Claim appeal not found.")
+
+        claim = _ClaimRepo(db, scope).get_by_id_or_raise(appeal.claim_id)
+        if appeal.status != "pending":
+            raise ConflictError(f"Appeal is already '{appeal.status}'.")
+
+        latest_decision = db.execute(
+            select(ClaimDecision)
+            .where(ClaimDecision.claim_id == claim.id)
+            .order_by(ClaimDecision.created_at.desc())
+            .limit(1)
+        ).scalar_one_or_none()
+        if (
+            latest_decision is not None
+            and latest_decision.decided_by == admin_user.id
+            and scope.role != "super_admin"
+        ):
+            raise ForbiddenError(
+                "Claim appeals require independent review by a different Admin than the original decider."
+            )
+
+        now = utc_now()
+        appeal.status = payload.decision
+        appeal.assigned_reviewer_id = admin_user.id
+        appeal.decision_notes = payload.decision_notes.strip()
+        appeal.decided_at = now
+
+        if payload.decision == "overturned" and claim.status in ("rejected", "inconclusive_held", "disputed"):
+            claim.status = "under_review"
+
+        db.flush()
+        AuditService.record_event(
+            db,
+            action="CLAIM_APPEAL_DECIDED",
+            entity_type="claim_appeal",
+            entity_id=appeal.id,
+            campus_id=claim.campus_id,
+            actor_id=admin_user.id,
+            metadata={"claim_id": str(claim.id), "decision": payload.decision},
+        )
+        if appeal.appellant_id is not None:
+            NotificationService.notify_user(
+                db,
+                user_id=appeal.appellant_id,
+                event_type="claim_appeal_decided",
+                title=f"Claim Appeal {payload.decision.title()}",
+                body=f"Your claim appeal has been {payload.decision}.",
+                is_mandatory=True,
+            )
+        return ClaimAppealOut(
+            id=appeal.id,
+            claim_id=appeal.claim_id,
+            campus_id=claim.campus_id,
+            appellant_id=appeal.appellant_id,
+            status=appeal.status,
+            reason=appeal.reason,
+            assigned_reviewer_id=appeal.assigned_reviewer_id,
+            decision_notes=appeal.decision_notes,
+            created_at=appeal.created_at,
+            decided_at=appeal.decided_at,
         )

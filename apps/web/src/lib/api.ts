@@ -38,6 +38,8 @@ export interface AuthTokenResponse {
 }
 
 export interface UserProfile extends AuthUser {
+  deactivation_requested_at?: string | null;
+  deactivation_effective_at?: string | null;
   identifiers: Array<{
     identifier_type: string;
     identifier_raw: string;
@@ -466,6 +468,24 @@ export function markNotificationRead(accessToken: string, notificationId: string
 
 export function markAllNotificationsRead(accessToken: string): Promise<{ marked_read: number }> {
   return apiRequest<{ marked_read: number }>("/notifications/read-all", {
+    method: "POST",
+    accessToken,
+  });
+}
+
+export function requestAccountDeactivation(
+  accessToken: string,
+  currentPassword: string
+): Promise<UserProfile> {
+  return apiRequest<UserProfile>("/users/me/deactivate", {
+    method: "POST",
+    accessToken,
+    body: JSON.stringify({ current_password: currentPassword }),
+  });
+}
+
+export function cancelAccountDeactivation(accessToken: string): Promise<UserProfile> {
+  return apiRequest<UserProfile>("/users/me/deactivate/cancel", {
     method: "POST",
     accessToken,
   });

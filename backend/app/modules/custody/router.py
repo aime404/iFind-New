@@ -3,7 +3,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import (
@@ -26,6 +26,27 @@ from app.modules.custody.schemas import (
 from app.modules.custody.service import CustodyService
 
 custody_router = APIRouter(tags=["Custody & Handovers"])
+
+
+@custody_router.get("/custody", response_model=list[CustodyRecordOut])
+def list_custody_inventory(
+    scope: Annotated[CampusScopeContext, Depends(get_actor_campus_scope)],
+    db: Annotated[Session, Depends(get_db_session)],
+    campus_id: Annotated[uuid.UUID | None, Query()] = None,
+    status_filter: Annotated[str | None, Query(alias="status")] = None,
+    overdue_only: Annotated[bool, Query()] = False,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[CustodyRecordOut]:
+    return CustodyService.list_custody_records(
+        db,
+        scope=scope,
+        campus_id=campus_id,
+        status_filter=status_filter,
+        overdue_only=overdue_only,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @custody_router.post(

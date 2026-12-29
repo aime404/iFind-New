@@ -1,15 +1,23 @@
 import { useEffect, useState } from "react";
 import type { HealthResponse, ReadinessResponse } from "@ifind/shared";
-import { fetchAdminApiStatus } from "../lib/api";
+import {
+  fetchAdminApiStatus,
+  fetchAdminDashboardMetrics,
+  type AdminDashboardMetrics,
+} from "../lib/api";
 import { useLocale } from "../i18n/LocaleContext";
 import { Card, DataTable, StatusBadge } from "../components/ui/AdminPrimitives";
 
+const ADMIN_TOKEN_KEY = "ifind_admin_token";
+
 export function AdminDashboardPage() {
   const { t } = useLocale();
+  const [token] = useState<string | null>(() => window.localStorage.getItem(ADMIN_TOKEN_KEY));
   const [status, setStatus] = useState<{
     health: HealthResponse;
     readiness: ReadinessResponse;
   } | null>(null);
+  const [metrics, setMetrics] = useState<AdminDashboardMetrics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,8 +33,27 @@ export function AdminDashboardPage() {
         setError(err instanceof Error ? err.message : t("state.error"));
       })
       .finally(() => setLoading(false));
+    if (token) {
+      fetchAdminDashboardMetrics(token, controller.signal)
+        .then((m) => setMetrics(m))
+        .catch(() => undefined);
+    }
     return () => controller.abort();
-  }, [t]);
+  }, [t, token]);
+
+  const metricCards = metrics
+    ? [
+        { label: "Active Reports", value: metrics.active_reports },
+        { label: "Open Claims", value: metrics.open_claims },
+        { label: "Pending Verifications", value: metrics.pending_verifications },
+        { label: "Custody Inventory", value: metrics.custody_inventory },
+        { label: "Overdue Custody Items", value: metrics.overdue_custody_items },
+        { label: "Pending Handovers", value: metrics.pending_handovers },
+        { label: "Pending Claim Appeals", value: metrics.pending_claim_appeals },
+        { label: "Pending Disciplinary Appeals", value: metrics.pending_disciplinary_appeals },
+        { label: "Pending Message Reports", value: metrics.pending_message_reports },
+      ]
+    : [];
 
   return (
     <div className="space-y-6">
@@ -34,10 +61,12 @@ export function AdminDashboardPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">{t("nav.dashboard")}</h1>
           <p className="text-sm text-slate-500">
-            Campus-isolated Admin Console · Super Admin cross-campus analytics in M10
+            Campus-isolated Admin Console · Super Admin cross-campus analytics
           </p>
         </div>
-        <StatusBadge label="Role: Campus Admin / Super Admin" tone="indigo" />
+        <div className="flex gap-2">
+          <StatusBadge label="Role: Campus Admin / Super Admin" tone="indigo" />
+        </div>
       </div>
 
       <Card>
@@ -57,13 +86,24 @@ export function AdminDashboardPage() {
         )}
       </Card>
 
-      <Card>
-        <h2 className="mb-3 font-bold text-slate-900">Operational Queue Foundation</h2>
-        <DataTable
-          headers={["Item Ref", "Workflow", "Campus Scope", "Status"]}
-          emptyMessage="Zero mock data: live operational queues will populate in Milestones 4–10."
-        />
-      </Card>
+      {metrics ? (
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+          {metricCards.map((item) => (
+            <Card key={item.label}>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{item.label}</p>
+              <p className="mt-2 text-2xl font-bold text-slate-900">{item.value}</p>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <Card>
+          <h2 className="mb-3 font-bold text-slate-900">Live Operational Metrics</h2>
+          <DataTable
+            headers={["Queue", "Scope", "Status"]}
+            emptyMessage="Sign in on the Institutional Eligibility Review page to load live campus metrics."
+          />
+        </Card>
+      )}
     </div>
   );
 }

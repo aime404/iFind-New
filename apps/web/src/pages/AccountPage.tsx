@@ -2,11 +2,13 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useLocale } from "../i18n/LocaleContext";
 import { useAuth } from "../auth/AuthContext";
 import {
+  cancelAccountDeactivation,
   fetchCampuses,
   fetchMyProfile,
   fetchMyReports,
   loginUser,
   registerUser,
+  requestAccountDeactivation,
   resendEmailVerification,
   submitVerificationApplication,
   updateMyProfile,
@@ -56,6 +58,8 @@ export function AccountPage() {
   const [instIdNumber, setInstIdNumber] = useState("");
   const [instFaculty, setInstFaculty] = useState("");
   const [instAppMsg, setInstAppMsg] = useState<string | null>(null);
+  const [deactPassword, setDeactPassword] = useState("");
+  const [deactMsg, setDeactMsg] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -333,6 +337,68 @@ export function AccountPage() {
                 </div>
               ))}
             </div>
+          )}
+        </Card>
+
+        <Card className="space-y-3 border border-rose-200">
+          <h2 className="text-lg font-bold text-slate-900">Account Lifecycle &amp; Deactivation</h2>
+          <p className="text-xs text-slate-600">
+            Account deletion enters a seven-calendar-day grace period before finalization, subject to
+            unresolved obligations and legal holds.
+          </p>
+          {deactMsg && <SuccessState message={deactMsg} />}
+          {profile?.account_status === "deactivation_pending" ? (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-amber-700">
+                Deactivation pending (effective {profile.deactivation_effective_at ?? "in 7 days"}).
+              </p>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={async () => {
+                  setProfileError(null);
+                  setDeactMsg(null);
+                  try {
+                    const updated = await cancelAccountDeactivation(accessToken);
+                    setProfile(updated);
+                    setDeactMsg("Account deactivation cancelled. Normal access restored immediately.");
+                  } catch (err: unknown) {
+                    setProfileError(err instanceof Error ? err.message : t("state.error"));
+                  }
+                }}
+              >
+                Cancel Pending Deactivation
+              </Button>
+            </div>
+          ) : (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setProfileError(null);
+                setDeactMsg(null);
+                try {
+                  const updated = await requestAccountDeactivation(accessToken, deactPassword);
+                  setProfile(updated);
+                  setDeactPassword("");
+                  setDeactMsg("Account deactivation scheduled with a 7-calendar-day grace period.");
+                } catch (err: unknown) {
+                  setProfileError(err instanceof Error ? err.message : t("state.error"));
+                }
+              }}
+              className="flex flex-wrap items-end gap-3"
+            >
+              <Input
+                id="deact-password"
+                label="Current Password"
+                type="password"
+                value={deactPassword}
+                onChange={(e) => setDeactPassword(e.target.value)}
+                required
+              />
+              <Button type="submit" variant="secondary">
+                Request Account Deactivation
+              </Button>
+            </form>
           )}
         </Card>
       </div>

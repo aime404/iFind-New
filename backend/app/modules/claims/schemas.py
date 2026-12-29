@@ -68,9 +68,19 @@ class SubmitClaimAppealRequest(BaseModel):
     reason: str = Field(min_length=5, max_length=2000)
 
 
+class DecideClaimAppealRequest(BaseModel):
+    decision: Literal["upheld", "overturned", "dismissed"]
+    decision_notes: str = Field(min_length=3, max_length=2000)
+
+
 class ClaimAppealOut(BaseModel):
     id: uuid.UUID
     claim_id: uuid.UUID
+    campus_id: uuid.UUID | None = None
+    appellant_id: uuid.UUID | None = None
     status: str
     reason: str
+    assigned_reviewer_id: uuid.UUID | None = None
+    decision_notes: str | None = None
     created_at: datetime
+    decided_at: datetime | None = None

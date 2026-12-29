@@ -6,6 +6,7 @@ from app.api.v1.health import v1_health_router
 from app.api.v1.reference import reference_router
 from app.api.v1.system import system_router
 from app.modules.auth.router import auth_router
+from app.modules.campus_admin.router import campus_admin_router
 from app.modules.claims.router import claims_router
 from app.modules.custody.router import custody_router
 from app.modules.institutional_verification.router import verification_router
@@ -28,3 +29,4 @@ api_v1_router.include_router(claims_router)
 api_v1_router.include_router(custody_router)
 api_v1_router.include_router(notifications_router)
 api_v1_router.include_router(messaging_router)
+api_v1_router.include_router(campus_admin_router)
