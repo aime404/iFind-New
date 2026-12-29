@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import { useLocale } from "../i18n/LocaleContext";
+import { useAuth } from "../auth/AuthContext";
 import { LanguageSwitcher } from "./ui/LanguageSwitcher";
 
 export function WebShell({ children }: { children: ReactNode }) {
   const { t } = useLocale();
+  const { user } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
 
   const navItems = [
@@ -44,6 +46,14 @@ export function WebShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex items-center gap-3">
+            {user && (
+              <NavLink
+                to="/account"
+                className="hidden rounded-full bg-navy-800 px-3 py-1 text-xs font-medium text-blue-200 hover:text-white sm:inline-block"
+              >
+                {user.full_name}
+              </NavLink>
+            )}
             <LanguageSwitcher />
             <button
               type="button"

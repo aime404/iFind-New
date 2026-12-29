@@ -1,10 +1,18 @@
-"""Top-level API v1 router."""
+"""Versioned API v1 router registry."""
 
 from fastapi import APIRouter
 
 from app.api.v1.health import v1_health_router
+from app.api.v1.reference import reference_router
 from app.api.v1.system import system_router
+from app.modules.auth.router import auth_router
+from app.modules.reports.router import reports_router
+from app.modules.users.router import users_router
 
 api_v1_router = APIRouter(prefix="/api/v1")
 api_v1_router.include_router(v1_health_router)
 api_v1_router.include_router(system_router)
+api_v1_router.include_router(reference_router)
+api_v1_router.include_router(auth_router)
+api_v1_router.include_router(users_router)
+api_v1_router.include_router(reports_router)

@@ -1,5 +1,6 @@
 import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 import { LocaleProvider } from "./i18n/LocaleContext";
+import { AuthProvider } from "./auth/AuthContext";
 import { WebShell } from "./components/WebShell";
 import { DiscoverPage } from "./pages/DiscoverPage";
 import { ReportPage } from "./pages/ReportPage";
@@ -23,17 +24,19 @@ function NotFoundPage() {
 export function App() {
   return (
     <LocaleProvider>
-      <BrowserRouter>
-        <WebShell>
-          <Routes>
-            <Route path="/" element={<DiscoverPage />} />
-            <Route path="/report" element={<ReportPage />} />
-            <Route path="/claims" element={<ClaimsPage />} />
-            <Route path="/account" element={<AccountPage />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
-        </WebShell>
-      </BrowserRouter>
+      <AuthProvider>
+        <BrowserRouter>
+          <WebShell>
+            <Routes>
+              <Route path="/" element={<DiscoverPage />} />
+              <Route path="/report" element={<ReportPage />} />
+              <Route path="/claims" element={<ClaimsPage />} />
+              <Route path="/account" element={<AccountPage />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </WebShell>
+        </BrowserRouter>
+      </AuthProvider>
     </LocaleProvider>
   );
 }

@@ -2,10 +2,226 @@ import type { HealthResponse } from "@ifind/shared";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 
-export async function fetchApiHealth(signal?: AbortSignal): Promise<HealthResponse> {
-  const response = await fetch(`${API_BASE_URL}/health`, { signal });
-  if (!response.ok) {
-    throw new Error(`Health check failed with status ${response.status}`);
+export interface CampusItem {
+  id: string;
+  code: string;
+  name: string;
+  city: string;
+  is_active: boolean;
+}
+
+export interface CategoryItem {
+  id: string;
+  name_en: string;
+  name_rw: string;
+  name_fr: string;
+  risk_level: string;
+  is_active: boolean;
+}
+
+export interface AuthUser {
+  id: string;
+  full_name: string;
+  role: string;
+  primary_campus_id: string | null;
+  preferred_language: "en" | "rw" | "fr";
+  account_status: string;
+  eligibility_status: string;
+}
+
+export interface AuthTokenResponse {
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+  expires_in: number;
+  user: AuthUser;
+}
+
+export interface UserProfile extends AuthUser {
+  identifiers: Array<{
+    identifier_type: string;
+    identifier_raw: string;
+    is_primary: boolean;
+    is_verified: boolean;
+  }>;
+}
+
+export interface ReportPublic {
+  id: string;
+  campus_id: string;
+  report_type: "lost" | "found";
+  category_id: string;
+  title: string;
+  description: string;
+  approximate_location: string;
+  event_date: string;
+  listing_status: string;
+  created_at: string;
+}
+
+export interface ReportOwn extends ReportPublic {
+  distinguishing_features: string | null;
+}
+
+export interface PaginatedReports<T> {
+  items: T[];
+  total: number;
+  limit: number;
+  offset: number;
+  has_next: boolean;
+}
+
+async function apiRequest<T>(
+  path: string,
+  options: RequestInit & { accessToken?: string | null } = {}
+): Promise<T> {
+  const { accessToken, headers, ...rest } = options;
+  const mergedHeaders = new Headers(headers);
+  if (!mergedHeaders.has("Content-Type") && rest.body) {
+    mergedHeaders.set("Content-Type", "application/json");
   }
-  return (await response.json()) as HealthResponse;
+  if (accessToken) {
+    mergedHeaders.set("Authorization", `Bearer ${accessToken}`);
+  }
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...rest,
+    headers: mergedHeaders,
+  });
+  if (response.status === 204) {
+    return undefined as T;
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const message =
+      (data && typeof data.message === "string" && data.message) ||
+      `Request failed with status ${response.status}`;
+    throw new Error(message);
+  }
+  return data as T;
+}
+
+export function fetchApiHealth(signal?: AbortSignal): Promise<HealthResponse> {
+  return apiRequest<HealthResponse>("/health", { signal });
+}
+
+export function fetchCampuses(signal?: AbortSignal): Promise<CampusItem[]> {
+  return apiRequest<CampusItem[]>("/campuses", { signal });
+}
+
+export function fetchCategories(signal?: AbortSignal): Promise<CategoryItem[]> {
+  return apiRequest<CategoryItem[]>("/categories", { signal });
+}
+
+export function registerUser(payload: {
+  full_name: string;
+  account_type: "student" | "staff";
+  campus_id: string;
+  email: string;
+  phone_number?: string;
+  registration_number?: string;
+  password: string;
+  preferred_language: "en" | "rw" | "fr";
+}): Promise<AuthTokenResponse> {
+  return apiRequest<AuthTokenResponse>("/auth/register", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function loginUser(payload: {
+  identifier_type: "email" | "registration_number" | "phone_number";
+  identifier: string;
+  password: string;
+}): Promise<AuthTokenResponse> {
+  return apiRequest<AuthTokenResponse>("/auth/login", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function refreshSession(refresh_token: string): Promise<AuthTokenResponse> {
+  return apiRequest<AuthTokenResponse>("/auth/refresh", {
+    method: "POST",
+    body: JSON.stringify({ refresh_token }),
+  });
+}
+
+export function logoutUser(refresh_token: string): Promise<void> {
+  return apiRequest<void>("/auth/logout", {
+    method: "POST",
+    body: JSON.stringify({ refresh_token }),
+  });
+}
+
+export function fetchMyProfile(accessToken: string, signal?: AbortSignal): Promise<UserProfile> {
+  return apiRequest<UserProfile>("/users/me", { accessToken, signal });
+}
+
+export function updateMyProfile(
+  accessToken: string,
+  payload: { full_name?: string; preferred_language?: "en" | "rw" | "fr" }
+): Promise<UserProfile> {
+  return apiRequest<UserProfile>("/users/me", {
+    method: "PATCH",
+    accessToken,
+    body: JSON.stringify(payload),
+  });
+}
+
+export function createReport(
+  accessToken: string,
+  payload: {
+    campus_id: string;
+    report_type: "lost" | "found";
+    category_id: string;
+    title: string;
+    description: string;
+    distinguishing_features?: string;
+    approximate_location: string;
+    event_date: string;
+  }
+): Promise<ReportOwn> {
+  return apiRequest<ReportOwn>("/reports", {
+    method: "POST",
+    accessToken,
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchPublicReports(
+  params: {
+    campus_id?: string;
+    report_type?: string;
+    category_id?: string;
+    q?: string;
+    limit?: number;
+    offset?: number;
+  },
+  signal?: AbortSignal
+): Promise<PaginatedReports<ReportPublic>> {
+  const qs = new URLSearchParams();
+  if (params.campus_id) qs.set("campus_id", params.campus_id);
+  if (params.report_type && params.report_type !== "all") qs.set("report_type", params.report_type);
+  if (params.category_id) qs.set("category_id", params.category_id);
+  if (params.q && params.q.trim()) qs.set("q", params.q.trim());
+  if (params.limit !== undefined) qs.set("limit", String(params.limit));
+  if (params.offset !== undefined) qs.set("offset", String(params.offset));
+  const query = qs.toString();
+  return apiRequest<PaginatedReports<ReportPublic>>(`/reports${query ? `?${query}` : ""}`, { signal });
+}
+
+export function fetchPublicReportDetail(
+  reportId: string,
+  campusId?: string,
+  signal?: AbortSignal
+): Promise<ReportPublic> {
+  const query = campusId ? `?campus_id=${encodeURIComponent(campusId)}` : "";
+  return apiRequest<ReportPublic>(`/reports/${reportId}${query}`, { signal });
+}
+
+export function fetchMyReports(
+  accessToken: string,
+  signal?: AbortSignal
+): Promise<PaginatedReports<ReportOwn>> {
+  return apiRequest<PaginatedReports<ReportOwn>>("/reports/me", { accessToken, signal });
 }

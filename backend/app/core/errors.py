@@ -48,6 +48,11 @@ class ValidationDomainError(AppError):
     error_code = "DOMAIN_VALIDATION_ERROR"
 
 
+class UnauthorizedError(AppError):
+    status_code = status.HTTP_401_UNAUTHORIZED
+    error_code = "UNAUTHORIZED"
+
+
 class ForbiddenError(AppError):
     status_code = status.HTTP_403_FORBIDDEN
     error_code = "FORBIDDEN"

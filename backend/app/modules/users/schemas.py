@@ -1,0 +1,29 @@
+"""Pydantic v2 schemas for user profile viewing and updates."""
+
+import uuid
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+class IdentifierOut(BaseModel):
+    identifier_type: str
+    identifier_raw: str
+    is_primary: bool
+    is_verified: bool
+
+
+class UserProfileOut(BaseModel):
+    id: uuid.UUID
+    full_name: str
+    role: str
+    primary_campus_id: uuid.UUID | None
+    preferred_language: str
+    account_status: str
+    eligibility_status: str
+    identifiers: list[IdentifierOut]
+
+
+class UpdateProfileRequest(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=150)
+    preferred_language: Literal["en", "rw", "fr"] | None = None
