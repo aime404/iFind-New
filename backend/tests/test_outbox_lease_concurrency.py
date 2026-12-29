@@ -47,6 +47,18 @@ def _verify_test_database_identity(engine) -> str:
     return str(db_name)
 
 
+@pytest.fixture(scope="module")
+def isolated_test_engine():
+    """Create one verified, isolated test Engine per module to avoid repeated TLS cold-starts."""
+    test_url = require_isolated_test_db_url()
+    engine = create_engine(test_url, pool_pre_ping=True, pool_size=4, max_overflow=2)
+    _verify_test_database_identity(engine)
+    try:
+        yield engine
+    finally:
+        engine.dispose()
+
+
 @pytest.mark.postgres_concurrency
 @pytest.mark.parametrize(
     "operation",
@@ -59,13 +71,11 @@ def _verify_test_database_identity(engine) -> str:
     ids=["complete", "fail", "dead_letter", "renew"],
 )
 def test_stale_worker_waiting_on_row_lock_is_rejected_by_clock_timestamp(
+    isolated_test_engine,
     operation: Callable[..., None],
 ) -> None:
     """Worker 1 starts transaction before expiry, waits on Worker 2's row lock until lease expires, then fails."""
-    test_url = require_isolated_test_db_url()
-    engine = create_engine(test_url, pool_pre_ping=True)
-    _verify_test_database_identity(engine)
-    SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    SessionLocal = sessionmaker(bind=isolated_test_engine, autoflush=False, autocommit=False)
 
     job_id = uuid.uuid4()
     token_1 = uuid.uuid4()
@@ -90,51 +100,72 @@ def test_stale_worker_waiting_on_row_lock_is_rejected_by_clock_timestamp(
 
     lock_acquired = threading.Event()
     worker1_started_tx = threading.Event()
+    worker2_done = threading.Event()
+    worker1_done = threading.Event()
+    worker2_error: list[Exception] = []
     worker1_error: list[Exception] = []
 
     def worker_2_reclaim() -> None:
-        with SessionLocal() as db2:
-            # Acquire row lock before Worker 1 attempts its fenced operation
-            db2.execute(text("SELECT id FROM background_jobs WHERE id = :id FOR UPDATE"), {"id": job_id})
+        try:
+            with SessionLocal() as db2:
+                # Acquire row lock before Worker 1 attempts its fenced operation
+                db2.execute(text("SELECT id FROM background_jobs WHERE id = :id FOR UPDATE"), {"id": job_id})
+                lock_acquired.set()
+                assert worker1_started_tx.wait(timeout=30), "Worker 1 did not start transaction within 30s"
+                # Hold lock past token_1 expiry (400ms) and update row with newer worker state (token_2)
+                time.sleep(0.7)
+                db2.execute(
+                    text(
+                        """
+                        UPDATE background_jobs
+                        SET lease_token = :token_2,
+                            locked_by = 'worker-2',
+                            lease_expires_at = clock_timestamp() + interval '60 seconds'
+                        WHERE id = :id
+                        """
+                    ),
+                    {"id": job_id, "token_2": token_2},
+                )
+                db2.commit()
+        except Exception as exc:
+            worker2_error.append(exc)
+        finally:
             lock_acquired.set()
-            worker1_started_tx.wait(timeout=5)
-            # Hold lock past token_1 expiry (400ms) and update row with newer worker state (token_2)
-            time.sleep(0.7)
-            db2.execute(
-                text(
-                    """
-                    UPDATE background_jobs
-                    SET lease_token = :token_2,
-                        locked_by = 'worker-2',
-                        lease_expires_at = clock_timestamp() + interval '60 seconds'
-                    WHERE id = :id
-                    """
-                ),
-                {"id": job_id, "token_2": token_2},
-            )
-            db2.commit()
+            worker2_done.set()
 
     def worker_1_stale() -> None:
-        lock_acquired.wait(timeout=5)
-        with SessionLocal() as db1:
-            # Begin transaction BEFORE token_1 expires so NOW() would still look valid
-            db1.execute(text("SELECT 1"))
+        try:
+            assert lock_acquired.wait(timeout=30), "Worker 2 did not acquire row lock within 30s"
+            with SessionLocal() as db1:
+                # Begin transaction before attempting fenced operation
+                db1.execute(text("SELECT 1"))
+                worker1_started_tx.set()
+                try:
+                    operation(db1, job_id, token_1)
+                    db1.commit()
+                except Exception as exc:
+                    db1.rollback()
+                    worker1_error.append(exc)
+        except Exception as exc:
+            worker1_error.append(exc)
+        finally:
             worker1_started_tx.set()
-            try:
-                operation(db1, job_id, token_1)
-                db1.commit()
-            except Exception as exc:
-                db1.rollback()
-                worker1_error.append(exc)
+            worker1_done.set()
 
     t2 = threading.Thread(target=worker_2_reclaim)
     t1 = threading.Thread(target=worker_1_stale)
     t2.start()
     t1.start()
-    t2.join(timeout=10)
-    t1.join(timeout=10)
 
     try:
+        assert worker2_done.wait(timeout=30), "Worker 2 did not complete within 30s"
+        assert worker1_done.wait(timeout=30), "Worker 1 did not complete within 30s"
+        t2.join(timeout=5)
+        t1.join(timeout=5)
+        assert not t2.is_alive()
+        assert not t1.is_alive()
+
+        assert not worker2_error, f"Worker 2 failed unexpectedly: {worker2_error}"
         assert len(worker1_error) == 1
         assert isinstance(worker1_error[0], StaleLeaseError)
 
@@ -150,4 +181,3 @@ def test_stale_worker_waiting_on_row_lock_is_rejected_by_clock_timestamp(
         with SessionLocal() as cleanup_db:
             cleanup_db.execute(text("DELETE FROM background_jobs WHERE id = :id"), {"id": job_id})
             cleanup_db.commit()
-        engine.dispose()
