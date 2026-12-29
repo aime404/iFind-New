@@ -19,7 +19,10 @@ jobs:
           python-version: "3.14"
       - run: pip install -e ".[dev]"
       - run: ruff check app tests
-      - run: pytest
+      - name: Run backend test suite
+        env:
+          TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+        run: pytest -v
 
   frontend:
     runs-on: ubuntu-latest
