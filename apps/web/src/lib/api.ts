@@ -298,3 +298,59 @@ export function fetchReportMatches(
   const query = campusId ? `?campus_id=${encodeURIComponent(campusId)}` : "";
   return apiRequest<MatchSuggestion[]>(`/reports/${reportId}/matches${query}`, { signal });
 }
+
+export interface ClaimItem {
+  id: string;
+  report_id: string;
+  status: string;
+  release_authorized: boolean;
+  created_at: string;
+  handover_id: string | null;
+  evidence: Array<{ id: string; evidence_type: string; description: string }>;
+}
+
+export interface HandoverItem {
+  id: string;
+  report_id: string;
+  claim_id: string;
+  pathway: "direct_handover" | "custodian_handover";
+  status: string;
+  expected_releaser_id: string | null;
+  expected_recipient_id: string | null;
+  receipt_number: string | null;
+  confirmations: Array<{ id: string; confirmation_role: string; actor_pseudonym: string; confirmed_at: string }>;
+}
+
+export function submitClaim(
+  accessToken: string,
+  reportId: string,
+  evidence: Array<{ evidence_type: string; description: string }>
+): Promise<ClaimItem> {
+  return apiRequest<ClaimItem>(`/reports/${reportId}/claims`, {
+    method: "POST",
+    accessToken,
+    body: JSON.stringify({ evidence }),
+  });
+}
+
+export function fetchMyClaims(accessToken: string, signal?: AbortSignal): Promise<PaginatedReports<ClaimItem>> {
+  return apiRequest<PaginatedReports<ClaimItem>>("/claims/me", { accessToken, signal });
+}
+
+export function fetchMyHandovers(accessToken: string, signal?: AbortSignal): Promise<HandoverItem[]> {
+  return apiRequest<HandoverItem[]>("/handovers/me", { accessToken, signal });
+}
+
+export function confirmHandoverRelease(accessToken: string, handoverId: string): Promise<HandoverItem> {
+  return apiRequest<HandoverItem>(`/handovers/${handoverId}/confirm-release`, {
+    method: "POST",
+    accessToken,
+  });
+}
+
+export function confirmHandoverReceipt(accessToken: string, handoverId: string): Promise<HandoverItem> {
+  return apiRequest<HandoverItem>(`/handovers/${handoverId}/confirm-receipt`, {
+    method: "POST",
+    accessToken,
+  });
+}

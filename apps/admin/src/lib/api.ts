@@ -82,3 +82,44 @@ export async function decideVerificationApplication(
   if (!res.ok) throw new Error(data?.message ?? `Decision failed (${res.status})`);
   return data as VerificationAppAdmin;
 }
+
+export interface AdminClaim {
+  id: string;
+  report_id: string;
+  claimant_id: string | null;
+  status: string;
+  created_at: string;
+  evidence: Array<{ id: string; evidence_type: string; description: string }>;
+}
+
+export async function fetchAdminClaims(
+  accessToken: string,
+  signal?: AbortSignal
+): Promise<{ items: AdminClaim[]; total: number }> {
+  const res = await fetch(`${API_BASE_URL}/admin/claims`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data as { items: AdminClaim[]; total: number };
+}
+
+export async function decideAdminClaim(
+  accessToken: string,
+  claimId: string,
+  decision: "approved" | "rejected" | "inconclusive_held",
+  reason: string
+): Promise<unknown> {
+  const res = await fetch(`${API_BASE_URL}/claims/${claimId}/decide`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ decision, reason }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Decision failed (${res.status})`);
+  return data;
+}

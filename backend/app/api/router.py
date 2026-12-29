@@ -6,6 +6,8 @@ from app.api.v1.health import v1_health_router
 from app.api.v1.reference import reference_router
 from app.api.v1.system import system_router
 from app.modules.auth.router import auth_router
+from app.modules.claims.router import claims_router
+from app.modules.custody.router import custody_router
 from app.modules.institutional_verification.router import verification_router
 from app.modules.matching.router import matching_router
 from app.modules.reports.router import reports_router
@@ -20,3 +22,5 @@ api_v1_router.include_router(users_router)
 api_v1_router.include_router(verification_router)
 api_v1_router.include_router(reports_router)
 api_v1_router.include_router(matching_router)
+api_v1_router.include_router(claims_router)
+api_v1_router.include_router(custody_router)

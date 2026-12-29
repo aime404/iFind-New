@@ -2,8 +2,11 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Card, DataTable, StatusBadge } from "../components/ui/AdminPrimitives";
 import {
   adminLogin,
+  decideAdminClaim,
   decideVerificationApplication,
+  fetchAdminClaims,
   fetchVerificationQueue,
+  type AdminClaim,
   type VerificationAppAdmin,
 } from "../lib/api";
 
@@ -175,6 +178,38 @@ export function VerificationQueuePage() {
 }
 
 export function ClaimsReviewPage() {
+  const [token] = useState<string | null>(() => window.localStorage.getItem(ADMIN_TOKEN_KEY));
+  const [claims, setClaims] = useState<AdminClaim[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadClaims = useCallback(async (authToken: string, signal?: AbortSignal) => {
+    try {
+      const res = await fetchAdminClaims(authToken, signal);
+      setClaims(res.items);
+      setError(null);
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      setError(err instanceof Error ? err.message : "Failed to load claims.");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!token) return;
+    const controller = new AbortController();
+    void loadClaims(token, controller.signal);
+    return () => controller.abort();
+  }, [loadClaims, token]);
+
+  const handleDecision = async (claimId: string, decision: "approved" | "rejected" | "inconclusive_held") => {
+    if (!token) return;
+    try {
+      await decideAdminClaim(token, claimId, decision, `Admin decision: ${decision}`);
+      await loadClaims(token);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to decide claim.");
+    }
+  };
+
   return (
     <Card className="space-y-4">
       <div className="flex items-center justify-between">
@@ -185,10 +220,62 @@ export function ClaimsReviewPage() {
         Supports competing claims comparison, scoped Custodian physical verification requests, and
         independent ownership appeals (no fixed deadline).
       </p>
-      <DataTable
-        headers={["Claim ID", "Item Ref", "Evidence Count", "Status", "Action"]}
-        emptyMessage="Claims review queue connects in Milestone 7."
-      />
+      {error && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-700">
+          {error}
+        </div>
+      )}
+      {!token ? (
+        <p className="text-sm text-slate-500">Sign in on the Institutional Eligibility Review page first.</p>
+      ) : claims.length === 0 ? (
+        <DataTable
+          headers={["Claim ID", "Report ID", "Evidence Count", "Status", "Action"]}
+          emptyMessage="No claims in your campus scope."
+        />
+      ) : (
+        <div className="space-y-3">
+          {claims.map((c) => (
+            <div key={c.id} className="rounded-lg border border-slate-200 bg-white p-4 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-xs text-slate-600">Claim {c.id}</span>
+                <StatusBadge label={c.status} tone={c.status === "approved" ? "emerald" : "indigo"} />
+              </div>
+              <ul className="space-y-1 text-xs text-slate-700">
+                {c.evidence.map((e) => (
+                  <li key={e.id}>
+                    <span className="font-semibold">{e.evidence_type}:</span> {e.description}
+                  </li>
+                ))}
+              </ul>
+              {c.status === "submitted" && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => void handleDecision(c.id, "approved")}
+                    className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white"
+                  >
+                    Approve Owner
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleDecision(c.id, "inconclusive_held")}
+                    className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white"
+                  >
+                    Hold Inconclusive
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleDecision(c.id, "rejected")}
+                    className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white"
+                  >
+                    Reject
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </Card>
   );
 }

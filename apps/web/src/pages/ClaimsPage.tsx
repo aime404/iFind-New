@@ -1,13 +1,71 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useLocale } from "../i18n/LocaleContext";
+import { useAuth } from "../auth/AuthContext";
+import {
+  confirmHandoverReceipt,
+  confirmHandoverRelease,
+  fetchMyClaims,
+  fetchMyHandovers,
+  type ClaimItem,
+  type HandoverItem,
+} from "../lib/api";
 import { Card } from "../components/ui/Card";
 import { Button } from "../components/ui/Button";
-import { Dialog, EmptyState } from "../components/ui/StateFeedback";
+import { Dialog, EmptyState, ErrorState, LoadingState } from "../components/ui/StateFeedback";
 import { StatusBadge } from "../components/ui/StatusBadge";
 
 export function ClaimsPage() {
   const { t } = useLocale();
+  const { accessToken, user } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [claims, setClaims] = useState<ClaimItem[]>([]);
+  const [handovers, setHandovers] = useState<HandoverItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadData = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!accessToken) return;
+      setLoading(true);
+      try {
+        const [claimsRes, handoversRes] = await Promise.all([
+          fetchMyClaims(accessToken, signal),
+          fetchMyHandovers(accessToken, signal),
+        ]);
+        setClaims(claimsRes.items);
+        setHandovers(handoversRes);
+        setError(null);
+      } catch (err: unknown) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setError(err instanceof Error ? err.message : t("state.error"));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [accessToken, t]
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadData(controller.signal);
+    return () => controller.abort();
+  }, [loadData]);
+
+  const handleConfirm = async (handoverId: string, action: "release" | "receipt") => {
+    if (!accessToken) return;
+    setError(null);
+    try {
+      if (action === "release") {
+        await confirmHandoverRelease(accessToken, handoverId);
+      } else {
+        await confirmHandoverReceipt(accessToken, handoverId);
+      }
+      await loadData();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t("state.error"));
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -27,10 +85,86 @@ export function ClaimsPage() {
         </div>
       </Card>
 
-      <EmptyState
-        title={t("state.empty")}
-        description="Submitted claims and independent handover confirmations will appear in Milestones 7–8."
-      />
+      {!accessToken || !user ? (
+        <Card className="space-y-3 text-center">
+          <p className="text-sm text-slate-600">Sign in to view your ownership claims and handovers.</p>
+          <Link
+            to="/account"
+            className="inline-block rounded-lg bg-electric-600 px-4 py-2 text-sm font-semibold text-white"
+          >
+            Go to {t("nav.account")}
+          </Link>
+        </Card>
+      ) : (
+        <>
+          {loading && <LoadingState message={t("state.loading")} />}
+          {error && <ErrorState message={error} />}
+
+          <Card className="space-y-3">
+            <h2 className="text-lg font-bold text-slate-900">My Ownership Claims ({claims.length})</h2>
+            {claims.length === 0 ? (
+              <EmptyState title={t("state.empty")} description="Submit a claim from any item in Discovery." />
+            ) : (
+              <div className="space-y-3">
+                {claims.map((c) => (
+                  <div key={c.id} className="rounded-lg border border-slate-200 bg-white p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-xs text-slate-600">Report: {c.report_id}</span>
+                      <StatusBadge
+                        label={c.status}
+                        tone={c.status === "approved" ? "emerald" : c.status === "rejected" ? "amber" : "indigo"}
+                      />
+                    </div>
+                    <p className="mt-2 text-xs text-slate-600">
+                      Private evidence items: {c.evidence.length}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <Card className="space-y-3">
+            <h2 className="text-lg font-bold text-slate-900">My Handovers ({handovers.length})</h2>
+            {handovers.length === 0 ? (
+              <p className="text-sm text-slate-500">No active or completed handovers yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {handovers.map((h) => (
+                  <div key={h.id} className="rounded-lg border border-slate-200 bg-white p-4 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <StatusBadge label={h.pathway} tone="indigo" />
+                      <StatusBadge
+                        label={h.status}
+                        tone={h.status === "completed" ? "emerald" : "amber"}
+                      />
+                    </div>
+                    {h.receipt_number && (
+                      <p className="text-xs font-semibold text-emerald-700">
+                        Digital Receipt: {h.receipt_number}
+                      </p>
+                    )}
+                    {h.status !== "completed" && h.status !== "cancelled" && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {h.expected_releaser_id === user.id && (
+                          <Button onClick={() => void handleConfirm(h.id, "release")}>
+                            Confirm Item Given / Released
+                          </Button>
+                        )}
+                        {h.expected_recipient_id === user.id && (
+                          <Button variant="secondary" onClick={() => void handleConfirm(h.id, "receipt")}>
+                            Confirm Item Received / Collected
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </>
+      )}
 
       <Dialog
         open={dialogOpen}

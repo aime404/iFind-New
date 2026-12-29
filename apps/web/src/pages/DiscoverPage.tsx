@@ -1,26 +1,29 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { HealthResponse } from "@ifind/shared";
 import { useLocale } from "../i18n/LocaleContext";
+import { useAuth } from "../auth/AuthContext";
 import {
   fetchApiHealth,
   fetchCategories,
   fetchPublicReportDetail,
   fetchPublicReports,
   fetchReportMatches,
+  submitClaim,
   type CategoryItem,
   type MatchSuggestion,
   type ReportPublic,
 } from "../lib/api";
 import { Card } from "../components/ui/Card";
 import { StatusBadge } from "../components/ui/StatusBadge";
-import { EmptyState, ErrorState, LoadingState } from "../components/ui/StateFeedback";
-import { Input, Select } from "../components/ui/FormFields";
+import { EmptyState, ErrorState, LoadingState, SuccessState } from "../components/ui/StateFeedback";
+import { Input, Select, Textarea } from "../components/ui/FormFields";
 import { Button } from "../components/ui/Button";
 
 const PAGE_SIZE = 10;
 
 export function DiscoverPage() {
   const { t, locale } = useLocale();
+  const { accessToken } = useAuth();
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [reports, setReports] = useState<ReportPublic[]>([]);
@@ -35,6 +38,9 @@ export function DiscoverPage() {
   const [error, setError] = useState<string | null>(null);
   const [selectedReport, setSelectedReport] = useState<ReportPublic | null>(null);
   const [selectedMatches, setSelectedMatches] = useState<MatchSuggestion[]>([]);
+  const [claimDesc, setClaimDesc] = useState("");
+  const [claimMsg, setClaimMsg] = useState<string | null>(null);
+  const [claimErr, setClaimErr] = useState<string | null>(null);
 
   const loadReports = useCallback(
     async (nextOffset: number, signal?: AbortSignal) => {
@@ -269,6 +275,43 @@ export function DiscoverPage() {
               </ul>
             )}
           </div>
+          {accessToken && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setClaimMsg(null);
+                setClaimErr(null);
+                try {
+                  const res = await submitClaim(accessToken, selectedReport.id, [
+                    { evidence_type: "hidden_feature", description: claimDesc },
+                  ]);
+                  setClaimMsg(`Ownership claim submitted (ID: ${res.id}).`);
+                  setClaimDesc("");
+                } catch (err: unknown) {
+                  setClaimErr(err instanceof Error ? err.message : t("state.error"));
+                }
+              }}
+              className="space-y-3 border-t border-slate-200 pt-3"
+            >
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Submit Private Ownership Claim (Verified Eligible Users Only)
+              </h4>
+              {claimErr && <ErrorState message={claimErr} />}
+              {claimMsg && <SuccessState message={claimMsg} />}
+              <Textarea
+                id="claim-evidence-desc"
+                label="Private Ownership Evidence"
+                value={claimDesc}
+                onChange={(e) => setClaimDesc(e.target.value)}
+                placeholder="Describe hidden features, serial numbers, or proof of ownership..."
+                rows={2}
+                required
+              />
+              <Button type="submit" disabled={claimDesc.trim().length < 3}>
+                Submit Claim
+              </Button>
+            </form>
+          )}
         </Card>
       )}
 
