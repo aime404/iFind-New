@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     DATABASE_URL: str | None = Field(default=None)
     DATABASE_URL_UNPOOLED: str | None = Field(default=None)
     DIRECT_DATABASE_URL: str | None = Field(default=None)
+    TEST_DATABASE_URL: str | None = Field(default=None)
+
+    # Durable Outbox
+    OUTBOX_LEASE_SECONDS: int = 300
 
     # Neon Additional Provisioned Service Boundaries (optional until integrated)
     NEON_AUTH_BASE_URL: str | None = Field(default=None)
@@ -76,6 +80,11 @@ class Settings(BaseSettings):
     def unpooled_database_url(self) -> str | None:
         """Return normalized DATABASE_URL_UNPOOLED or legacy DIRECT_DATABASE_URL fallback."""
         return self._normalize_psycopg_url(self.DATABASE_URL_UNPOOLED or self.DIRECT_DATABASE_URL)
+
+    @property
+    def test_database_url(self) -> str | None:
+        """Return normalized dedicated TEST_DATABASE_URL for isolated integration tests."""
+        return self._normalize_psycopg_url(self.TEST_DATABASE_URL)
 
     @property
     def cors_origin_list(self) -> list[str]:

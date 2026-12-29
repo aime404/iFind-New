@@ -33,3 +33,6 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = [
+    "postgres_concurrency: requires a dedicated isolated TEST_DATABASE_URL PostgreSQL instance",
+]

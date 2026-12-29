@@ -1,4 +1,4 @@
-"""FastAPI application entry point for iFind Milestone 1 foundation."""
+"""FastAPI application entry point for iFind modular monolith."""
 
 from contextlib import asynccontextmanager
 
@@ -10,13 +10,16 @@ from app.api.v1.health import root_health_router
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
+from app.database.session import dispose_engine, get_engine
+from app.middleware import RequestIDMiddleware
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Validate configuration and initialize structured logging on startup."""
+    """Initialize logging/pooled engine on startup and dispose cleanly on shutdown."""
     settings = get_settings()
     logger = configure_logging(settings.LOG_LEVEL)
+    get_engine()
     logger.info(
         "ifind_backend_starting institution=%s campus=%s env=%s",
         settings.INSTITUTION_SHORT_NAME,
@@ -24,6 +27,7 @@ async def lifespan(app: FastAPI):
         settings.ENVIRONMENT,
     )
     yield
+    dispose_engine()
     logger.info("ifind_backend_stopping")
 
 
@@ -37,6 +41,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    app.add_middleware(RequestIDMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,

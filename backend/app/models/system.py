@@ -37,6 +37,11 @@ class BackgroundJob(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             "scheduled_for",
             postgresql_where=text("status IN ('pending', 'failed')"),
         ),
+        Index(
+            "ix_background_jobs_processing_lease_expires",
+            "lease_expires_at",
+            postgresql_where=text("status = 'processing'"),
+        ),
     )
 
     job_type: Mapped[str] = mapped_column(String(64), nullable=False)
@@ -48,5 +53,7 @@ class BackgroundJob(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     scheduled_for: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
     locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     locked_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    lease_token: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
