@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.background import lease as outbox_lease
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.core.dependencies import get_uow
 from app.core.errors import (
     ForbiddenError,
@@ -122,7 +122,9 @@ def test_unit_of_work_rolls_back_when_not_committed() -> None:
     mock_session.close.assert_called_once()
 
 
-def test_outbox_lease_fencing_model_sql_and_migration(capsys: pytest.CaptureFixture[str]) -> None:
+def test_outbox_lease_fencing_model_sql_and_migration(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
     cols = set(BackgroundJob.__table__.columns.keys())
     assert {"lease_token", "lease_expires_at"}.issubset(cols)
 
@@ -138,12 +140,17 @@ def test_outbox_lease_fencing_model_sql_and_migration(capsys: pytest.CaptureFixt
         assert "NOW()" not in sql_text.upper()
     assert "FOR UPDATE" in outbox_lease._LOCK_JOB_SQL.text
 
-    cfg = AlembicConfig("alembic.ini")
-    alembic_upgrade(cfg, "20261228_0001:20261229_0002", sql=True)
-    captured = capsys.readouterr()
-    assert "ADD COLUMN lease_token UUID" in captured.out
-    assert "ADD COLUMN lease_expires_at TIMESTAMP WITH TIME ZONE" in captured.out
-    assert "ix_background_jobs_processing_lease_expires" in captured.out
+    monkeypatch.setenv("DATABASE_URL_UNPOOLED", "postgresql+psycopg://user:pass@localhost:5432/ifind")
+    get_settings.cache_clear()
+    try:
+        cfg = AlembicConfig("alembic.ini")
+        alembic_upgrade(cfg, "20261228_0001:20261229_0002", sql=True)
+        captured = capsys.readouterr()
+        assert "ADD COLUMN lease_token UUID" in captured.out
+        assert "ADD COLUMN lease_expires_at TIMESTAMP WITH TIME ZONE" in captured.out
+        assert "ix_background_jobs_processing_lease_expires" in captured.out
+    finally:
+        get_settings.cache_clear()
 
 
 def test_isolated_test_db_guard_hard_fails_when_unsafe() -> None:
