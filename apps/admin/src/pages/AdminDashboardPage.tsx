@@ -32,19 +32,22 @@ export function AdminDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadDashboard = useCallback(async (authToken: string | null, signal?: AbortSignal) => {
+  const loadDashboard = useCallback(async (authToken: string | null, authRole: string | null, signal?: AbortSignal) => {
     try {
       const apiStat = await fetchAdminApiStatus(signal);
       setStatus(apiStat);
       if (authToken) {
-        const [m, reps, ov] = await Promise.all([
+        const [m, reps] = await Promise.all([
           fetchAdminDashboardMetrics(authToken, signal),
           fetchAdminReports(authToken, signal),
-          fetchSuperAdminOverview(authToken, signal),
         ]);
         setMetrics(m);
         setReports(reps);
-        setOverview(ov);
+        if (authRole === "super_admin") {
+          fetchSuperAdminOverview(authToken, signal)
+            .then((ov) => setOverview(ov))
+            .catch(() => undefined);
+        }
       }
       setError(null);
     } catch (err: unknown) {
@@ -57,9 +60,9 @@ export function AdminDashboardPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadDashboard(token, controller.signal);
+    void loadDashboard(token, role, controller.signal);
     return () => controller.abort();
-  }, [loadDashboard, token]);
+  }, [loadDashboard, role, token]);
 
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();

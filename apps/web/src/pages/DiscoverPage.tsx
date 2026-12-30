@@ -41,6 +41,9 @@ export function DiscoverPage() {
   const [error, setError] = useState<string | null>(null);
   const [selectedReport, setSelectedReport] = useState<ReportPublic | null>(null);
   const [selectedMatches, setSelectedMatches] = useState<MatchSuggestion[]>([]);
+  const [claimEvidenceType, setClaimEvidenceType] = useState<
+    "description" | "hidden_feature" | "photograph" | "receipt" | "serial_number" | "purchase_record" | "identifying_mark"
+  >("hidden_feature");
   const [claimDesc, setClaimDesc] = useState("");
   const [claimMsg, setClaimMsg] = useState<string | null>(null);
   const [claimErr, setClaimErr] = useState<string | null>(null);
@@ -331,7 +334,7 @@ export function DiscoverPage() {
                     setClaimErr(null);
                     try {
                       const res = await submitClaim(accessToken, selectedReport.id, [
-                        { evidence_type: "hidden_feature", description: claimDesc },
+                        { evidence_type: claimEvidenceType, description: claimDesc },
                       ]);
                       setClaimMsg(`Ownership claim submitted (ID: ${res.id}).`);
                       setClaimDesc("");
@@ -346,6 +349,20 @@ export function DiscoverPage() {
                   </h3>
                   {claimErr && <ErrorState message={claimErr} />}
                   {claimMsg && <SuccessState message={claimMsg} />}
+                  <Select
+                    id="claim-evidence-type"
+                    label="Evidence Type"
+                    value={claimEvidenceType}
+                    onChange={(e) => setClaimEvidenceType(e.target.value as typeof claimEvidenceType)}
+                  >
+                    <option value="hidden_feature">Hidden Feature</option>
+                    <option value="serial_number">Serial Number</option>
+                    <option value="receipt">Purchase Receipt</option>
+                    <option value="identifying_mark">Identifying Mark</option>
+                    <option value="photograph">Ownership Photograph</option>
+                    <option value="purchase_record">Purchase Record</option>
+                    <option value="description">Detailed Description</option>
+                  </Select>
                   <Textarea
                     id="claim-evidence-desc"
                     label="Private Ownership Evidence"

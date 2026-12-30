@@ -93,6 +93,7 @@ export function VerificationQueuePage() {
     try {
       const res = await adminLogin(email, password);
       window.localStorage.setItem(ADMIN_TOKEN_KEY, res.access_token);
+      window.localStorage.setItem("ifind_admin_role", res.user.role);
       setToken(res.access_token);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Login failed.");
@@ -232,6 +233,7 @@ export function VerificationQueuePage() {
 export function ClaimsReviewPage() {
   const [token] = useState<string | null>(() => window.localStorage.getItem(ADMIN_TOKEN_KEY));
   const [claims, setClaims] = useState<AdminClaim[]>([]);
+  const [reasonByClaimId, setReasonByClaimId] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
 
   const loadClaims = useCallback(async (authToken: string, signal?: AbortSignal) => {
@@ -254,8 +256,9 @@ export function ClaimsReviewPage() {
 
   const handleDecision = async (claimId: string, decision: "approved" | "rejected" | "inconclusive_held") => {
     if (!token) return;
+    const reason = (reasonByClaimId[claimId] ?? "").trim() || `Admin decision: ${decision}`;
     try {
-      await decideAdminClaim(token, claimId, decision, `Admin decision: ${decision}`);
+      await decideAdminClaim(token, claimId, decision, reason);
       await loadClaims(token);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to decide claim.");
@@ -303,8 +306,15 @@ export function ClaimsReviewPage() {
                   </li>
                 ))}
               </ul>
-              {c.status === "submitted" && (
-                <div className="flex flex-wrap gap-2 pt-1">
+              {(c.status === "submitted" || c.status === "under_review") && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <input
+                    type="text"
+                    placeholder="Decision rationale (required for audit)"
+                    value={reasonByClaimId[c.id] ?? ""}
+                    onChange={(e) => setReasonByClaimId((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                    className="min-w-[200px] flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+                  />
                   <button
                     type="button"
                     onClick={() => void handleDecision(c.id, "approved")}
@@ -423,14 +433,14 @@ export function CustodyConsolePage() {
           <p className="text-sm text-slate-500">Sign in on the Dashboard or Verification page first.</p>
         ) : (
           <>
-            <form onSubmit={handleIntake} className="grid gap-2 rounded-lg border border-slate-200 p-3 md:grid-cols-4">
+            <form onSubmit={handleIntake} className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-2">
               <input
                 type="text"
                 placeholder="Found Report UUID"
                 value={reportId}
                 onChange={(e) => setReportId(e.target.value)}
                 required
-                className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                className="min-w-0 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
               />
               <input
                 type="text"
@@ -438,7 +448,7 @@ export function CustodyConsolePage() {
                 value={exchangePointId}
                 onChange={(e) => setExchangePointId(e.target.value)}
                 required
-                className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                className="min-w-0 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
               />
               <input
                 type="text"
@@ -446,18 +456,18 @@ export function CustodyConsolePage() {
                 value={storageLocation}
                 onChange={(e) => setStorageLocation(e.target.value)}
                 required
-                className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                className="min-w-0 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
               />
-              <div className="flex gap-2">
+              <div className="flex min-w-0 gap-2">
                 <input
                   type="text"
                   placeholder="Intake Condition"
                   value={intakeCondition}
                   onChange={(e) => setIntakeCondition(e.target.value)}
                   required
-                  className="flex-1 rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                  className="min-w-0 flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
                 />
-                <button type="submit" className="rounded bg-electric-600 px-3 py-1.5 text-xs font-semibold text-white">
+                <button type="submit" className="shrink-0 rounded-lg bg-electric-600 px-3 py-1.5 text-xs font-semibold text-white">
                   Intake
                 </button>
               </div>
@@ -595,11 +605,12 @@ export function CampusPolicyPage() {
 
   const loadAll = useCallback(async (authToken: string, signal?: AbortSignal) => {
     try {
+      const isSuperAdmin = window.localStorage.getItem("ifind_admin_role") === "super_admin";
       const [reps, apps, camps, aas, custs, tas, us, das, dapps, lhs, logs] = await Promise.all([
         fetchMessageReports(authToken, signal),
         fetchClaimAppeals(authToken, signal),
-        fetchGovernanceCampuses(authToken, signal),
-        fetchAdminAssignments(authToken, signal),
+        isSuperAdmin ? fetchGovernanceCampuses(authToken, signal) : Promise.resolve([]),
+        isSuperAdmin ? fetchAdminAssignments(authToken, signal) : Promise.resolve([]),
         fetchCustodianAssignments(authToken, signal),
         fetchTempCustodyAuths(authToken, signal),
         fetchAdminUsers(authToken, signal),

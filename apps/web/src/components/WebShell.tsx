@@ -1,13 +1,27 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import { useLocale } from "../i18n/LocaleContext";
 import { useAuth } from "../auth/AuthContext";
+import { fetchUnreadNotificationCount } from "../lib/api";
 import { LanguageSwitcher } from "./ui/LanguageSwitcher";
 
 export function WebShell({ children }: { children: ReactNode }) {
   const { t } = useLocale();
-  const { user } = useAuth();
+  const { user, accessToken } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    if (!accessToken) {
+      setUnreadCount(0);
+      return;
+    }
+    const controller = new AbortController();
+    fetchUnreadNotificationCount(accessToken, controller.signal)
+      .then((res) => setUnreadCount(res.unread_count))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [accessToken]);
 
   const navItems = [
     { to: "/", label: t("nav.discover") },
@@ -51,6 +65,11 @@ export function WebShell({ children }: { children: ReactNode }) {
                   }
                 >
                   {item.label}
+                  {item.to === "/messages" && unreadCount > 0 && (
+                    <span className="ml-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-electric-500 px-1 text-[10px] font-bold text-white">
+                      {unreadCount}
+                    </span>
+                  )}
                 </NavLink>
               ))}
             </nav>
@@ -95,6 +114,11 @@ export function WebShell({ children }: { children: ReactNode }) {
                   }
                 >
                   {item.label}
+                  {item.to === "/messages" && unreadCount > 0 && (
+                    <span className="ml-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-electric-500 px-1 text-[10px] font-bold text-white">
+                      {unreadCount}
+                    </span>
+                  )}
                 </NavLink>
               ))}
             </div>
