@@ -160,10 +160,10 @@ export function MessagesPage() {
           Encrypted Private Inbox
         </span>
         <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-          Messages &amp; Notifications
+          {t("messages.title")}
         </h1>
         <p className="mt-1 text-sm text-blue-100/90">
-          Coordinate verified item handovers safely without exposing personal phone numbers.
+          {t("messages.subtitle")}
         </p>
       </section>
 
@@ -172,7 +172,7 @@ export function MessagesPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="space-y-3">
-          <h1 className="text-lg font-bold text-slate-900">Conversations ({conversations.length})</h1>
+          <h1 className="text-lg font-bold text-slate-900">{t("messages.conversations")} ({conversations.length})</h1>
           {conversations.length === 0 ? (
             <EmptyState title={t("state.empty")} description="No private conversations yet." />
           ) : (
@@ -219,7 +219,7 @@ export function MessagesPage() {
                     setError("User blocked. Future messaging between you is disabled.");
                   }}
                 >
-                  Block User
+                  {t("messages.blockUser")}
                 </Button>
               </div>
               <div className="max-h-72 space-y-2 overflow-y-auto">
@@ -253,15 +253,15 @@ export function MessagesPage() {
                 <div className="flex-1">
                   <Input
                     id="msg-draft"
-                    label="Message"
+                    label={t("nav.messages")}
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
-                    placeholder="Type a private message..."
+                    placeholder={t("messages.typePlaceholder")}
                   />
                 </div>
                 <div className="flex items-end">
                   <Button type="submit" disabled={!draft.trim()}>
-                    Send
+                    {t("action.send")}
                   </Button>
                 </div>
               </form>

@@ -194,13 +194,13 @@ export function AccountPage() {
               onClick={() => void signOut()}
               className="border-white/20 bg-white/10 text-white hover:bg-white/20"
             >
-              Sign Out
+              {t("action.logout")}
             </Button>
           </div>
         </section>
 
         <Card className="space-y-4">
-          <h2 className="text-lg font-bold text-slate-900">Profile Settings</h2>
+          <h2 className="text-lg font-bold text-slate-900">{t("account.profileSettings")}</h2>
 
           {profileLoading && <LoadingState message={t("state.loading")} />}
           {profileError && <ErrorState message={profileError} />}
@@ -227,7 +227,7 @@ export function AccountPage() {
               </Select>
               <div className="md:col-span-2">
                 <Button type="submit" disabled={profileBusy}>
-                  {profileBusy ? "Saving..." : "Save Profile"}
+                  {profileBusy ? t("state.loading") : t("action.save")}
                 </Button>
               </div>
             </form>
@@ -248,7 +248,7 @@ export function AccountPage() {
         </Card>
 
         <Card className="space-y-4">
-          <h2 className="text-lg font-bold text-slate-900">Email &amp; Institutional Verification</h2>
+          <h2 className="text-lg font-bold text-slate-900">{t("account.verificationTitle")}</h2>
           <p className="text-xs text-slate-500">
             Email verification confirms your email address only. Institutional eligibility is
             reviewed manually by Campus Admins; unlimited reapplications are supported.
@@ -365,7 +365,7 @@ export function AccountPage() {
         </Card>
 
         <Card className="space-y-3 border border-rose-200">
-          <h2 className="text-lg font-bold text-slate-900">Account Lifecycle &amp; Deactivation</h2>
+          <h2 className="text-lg font-bold text-slate-900">{t("account.deactivationTitle")}</h2>
           <p className="text-xs text-slate-600">
             Account deletion enters a seven-calendar-day grace period before finalization, subject to
             unresolved obligations and legal holds.
@@ -427,7 +427,7 @@ export function AccountPage() {
         </Card>
 
         <Card className="space-y-3">
-          <h2 className="text-lg font-bold text-slate-900">Disciplinary Appeals</h2>
+          <h2 className="text-lg font-bold text-slate-900">{t("account.appealsTitle")}</h2>
           <p className="text-xs text-slate-600">
             If you received a disciplinary notice, submit an appeal referencing the action ID for Admin review.
           </p>

@@ -568,3 +568,26 @@ export function confirmPasswordReset(token: string, newPassword: string): Promis
     body: JSON.stringify({ token, new_password: newPassword }),
   });
 }
+
+export interface NotificationPreferences {
+  email_enabled: boolean;
+  in_app_enabled: boolean;
+}
+
+export function fetchNotificationPreferences(
+  accessToken: string,
+  signal?: AbortSignal
+): Promise<NotificationPreferences> {
+  return apiRequest<NotificationPreferences>("/notifications/preferences", { accessToken, signal });
+}
+
+export function updateNotificationPreferences(
+  accessToken: string,
+  payload: Partial<NotificationPreferences>
+): Promise<NotificationPreferences> {
+  return apiRequest<NotificationPreferences>("/notifications/preferences", {
+    method: "PATCH",
+    accessToken,
+    body: JSON.stringify(payload),
+  });
+}

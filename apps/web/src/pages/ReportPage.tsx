@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useLocale } from "../i18n/LocaleContext";
 import { useAuth } from "../auth/AuthContext";
 import {
@@ -20,9 +20,11 @@ export function ReportPage() {
   const { t, locale } = useLocale();
   const { accessToken, user } = useAuth();
 
+  const [searchParams] = useSearchParams();
+  const initialType = searchParams.get("type") === "found" ? "found" : "lost";
   const [campuses, setCampuses] = useState<CampusItem[]>([]);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
-  const [reportType, setReportType] = useState<"lost" | "found">("lost");
+  const [reportType, setReportType] = useState<"lost" | "found">(initialType);
   const [campusId, setCampusId] = useState(user?.primary_campus_id ?? "");
   const [categoryId, setCategoryId] = useState("");
   const [title, setTitle] = useState("");
@@ -149,7 +151,7 @@ export function ReportPage() {
                       : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                   }`}
                 >
-                  {typ === "lost" ? "Lost Item — I lost something" : "Found Item — I found something"}
+                  {typ === "lost" ? t("report.lostOption") : t("report.foundOption")}
                 </button>
               ))}
             </div>

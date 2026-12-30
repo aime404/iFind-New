@@ -125,7 +125,7 @@ export function DiscoverPage() {
               {health ? `${health.institution} · ${health.campus}` : t("app.institution")}
             </div>
             <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-              {t("nav.discover")} &amp; Recover Campus Belongings
+              {t("discover.title")}
             </h1>
             <p className="text-sm leading-relaxed text-blue-100/90 sm:text-base">
               {t("rule.publicRedaction")}
@@ -149,7 +149,7 @@ export function DiscoverPage() {
           <div className="grid grid-cols-2 gap-3 sm:min-w-[280px]">
             <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-md">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-blue-200">
-                Active Listings
+                {t("discover.activeListings")}
               </p>
               <p className="mt-1 text-2xl font-extrabold text-white">{total}</p>
             </div>
@@ -171,10 +171,10 @@ export function DiscoverPage() {
           <div className="md:col-span-5">
             <Input
               id="discover-q"
-              label="Search Items"
+              label={t("discover.searchLabel")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search by item, brand, color, or campus location..."
+              placeholder={t("discover.searchPlaceholder")}
             />
           </div>
           <div className="md:col-span-3">
@@ -184,9 +184,9 @@ export function DiscoverPage() {
               value={reportType}
               onChange={(e) => setReportType(e.target.value)}
             >
-              <option value="all">All (Lost &amp; Found)</option>
-              <option value="found">Found Items</option>
-              <option value="lost">Lost Items</option>
+              <option value="all">{t("discover.allTypes")}</option>
+              <option value="found">{t("discover.foundItems")}</option>
+              <option value="lost">{t("discover.lostItems")}</option>
             </Select>
           </div>
           <div className="md:col-span-2">
@@ -196,7 +196,7 @@ export function DiscoverPage() {
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
             >
-              <option value="">All Categories</option>
+              <option value="">{t("discover.allCategories")}</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {categoryName(c.id)}
@@ -206,7 +206,7 @@ export function DiscoverPage() {
           </div>
           <div className="flex items-end md:col-span-2">
             <Button type="submit" className="w-full">
-              Search
+              {t("action.search")}
             </Button>
           </div>
         </form>
@@ -480,7 +480,7 @@ export function DiscoverPage() {
                         {rep.approximate_location}
                       </span>
                       <Button variant="secondary" onClick={() => void openDetail(rep)}>
-                        Inspect
+                        {t("action.inspect")}
                       </Button>
                     </div>
                   </div>

@@ -81,14 +81,14 @@ export function ClaimsPage() {
             <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
               {t("nav.claims")}
             </h1>
-            <p className="mt-1 text-sm text-blue-100/90">{t("rule.matchAdvisory")}</p>
+            <p className="mt-1 text-sm text-blue-100/90">{t("claims.subtitle")}</p>
           </div>
           <Button
             variant="secondary"
             onClick={() => setDialogOpen(true)}
             className="border-white/20 bg-white/10 text-white hover:bg-white/20"
           >
-            View Verification Policy
+            {t("claims.policyBtn")}
           </Button>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -113,7 +113,7 @@ export function ClaimsPage() {
           {error && <ErrorState message={error} />}
 
           <Card className="space-y-3">
-            <h2 className="text-lg font-bold text-slate-900">My Ownership Claims ({claims.length})</h2>
+            <h2 className="text-lg font-bold text-slate-900">{t("claims.myClaims")} ({claims.length})</h2>
             {claims.length === 0 ? (
               <EmptyState title={t("state.empty")} description="Submit a claim from any item in Discovery." />
             ) : (
@@ -172,7 +172,7 @@ export function ClaimsPage() {
           </Card>
 
           <Card className="space-y-3">
-            <h2 className="text-lg font-bold text-slate-900">My Handovers ({handovers.length})</h2>
+            <h2 className="text-lg font-bold text-slate-900">{t("claims.myHandovers")} ({handovers.length})</h2>
             {handovers.length === 0 ? (
               <p className="text-sm text-slate-500">No active or completed handovers yet.</p>
             ) : (
