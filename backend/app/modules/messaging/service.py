@@ -77,11 +77,15 @@ class MessagingService:
             raise ForbiddenError("Suspended or inactive accounts cannot start conversations.")
         if current_user.eligibility_status != "verified_eligible":
             raise ForbiddenError("Institutional verification is required before private messaging.")
-        if payload.other_user_id == current_user.id:
-            raise ConflictError("Cannot start a conversation with yourself.")
 
         report = ReportRepository(db, scope).get_by_id_or_raise(payload.report_id)
-        other_user = db.execute(select(User).where(User.id == payload.other_user_id)).scalar_one_or_none()
+        target_user_id = payload.other_user_id or report.reporter_id
+        if target_user_id is None:
+            raise NotFoundError("Target user is unavailable.")
+        if target_user_id == current_user.id:
+            raise ConflictError("Cannot start a conversation with yourself.")
+
+        other_user = db.execute(select(User).where(User.id == target_user_id)).scalar_one_or_none()
         if other_user is None or other_user.account_status in ("deactivated", "terminated"):
             raise NotFoundError("Target user is unavailable.")
         if _is_blocked_between(db, current_user.id, other_user.id):

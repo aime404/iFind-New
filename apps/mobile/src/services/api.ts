@@ -62,8 +62,8 @@ export interface MobileMatchSuggestion {
   matched_report_title: string;
   matched_report_type: string;
   matched_approximate_location: string;
-  confidence_score: number;
-  explanation_summary: string;
+  combined_score: number;
+  algorithm_version: string;
 }
 
 export interface MobileClaim {
@@ -105,9 +105,10 @@ export interface MobileMessage {
 export interface MobileNotification {
   id: string;
   event_type: string;
+  is_mandatory: boolean;
   title: string;
   body: string;
-  is_read: boolean;
+  read_at: string | null;
   created_at: string;
 }
 
@@ -173,6 +174,34 @@ export function updateMyProfile(
 
 export function verifyEmailToken(token: string): Promise<{ verified: boolean }> {
   return mobileRequest<{ verified: boolean }>("/auth/verify-email", { method: "POST", body: { token } });
+}
+
+export function resendEmailVerification(accessToken: string): Promise<unknown> {
+  return mobileRequest("/auth/verify-email/resend", { method: "POST", accessToken });
+}
+
+export function logoutUser(accessToken: string, refreshToken: string): Promise<unknown> {
+  return mobileRequest("/auth/logout", {
+    method: "POST",
+    accessToken,
+    body: { refresh_token: refreshToken },
+  });
+}
+
+export interface MobileUploadSignature {
+  configured: boolean;
+  cloud_name: string | null;
+  api_key: string | null;
+  timestamp: number;
+  signature: string | null;
+  folder: string;
+}
+
+export function fetchUploadSignature(accessToken: string): Promise<MobileUploadSignature> {
+  return mobileRequest<MobileUploadSignature>("/reports/upload-signature", {
+    method: "POST",
+    accessToken,
+  });
 }
 
 export function submitVerificationApplication(

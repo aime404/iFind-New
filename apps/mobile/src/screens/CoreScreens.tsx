@@ -18,11 +18,13 @@ import {
   fetchNotifications,
   fetchPublicReports,
   fetchReportMatches,
+  fetchUploadSignature,
   loginUser,
   markAllNotificationsRead,
   markConversationRead,
   markNotificationRead,
   registerUser,
+  resendEmailVerification,
   sendConversationMessage,
   submitClaim,
   submitVerificationApplication,
@@ -77,7 +79,7 @@ export function DashboardScreen() {
     void loadDashboard();
   }, [loadDashboard]);
 
-  const unreadCount = notifications.filter((n) => !n.is_read).length;
+  const unreadCount = notifications.filter((n) => !n.read_at).length;
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.container}>
@@ -118,7 +120,7 @@ export function DashboardScreen() {
                 <View key={n.id} style={styles.itemBox}>
                   <Text style={styles.itemTitle}>{n.title}</Text>
                   <Text style={styles.body}>{n.body}</Text>
-                  {!n.is_read && (
+                  {!n.read_at && (
                     <View style={styles.mtSm}>
                       <MobileButton
                         label="Mark Read"
@@ -265,7 +267,7 @@ export function SearchScreen() {
           <Text style={[styles.subheading, styles.mtSm]}>Advisory Matches ({matches.length})</Text>
           {matches.map((m) => (
             <Text key={m.id} style={styles.body}>
-              • {m.matched_report_title} ({Math.round(m.confidence_score * 100)}%)
+              • {m.matched_report_title} ({Math.round(m.combined_score * 100)}%)
             </Text>
           ))}
           {accessToken && (
@@ -389,12 +391,32 @@ export function ReportScreen() {
         event_date: new Date().toISOString(),
       });
       if (media) {
-        await attachReportImage(accessToken, created.id, {
-          cloudinary_public_id: `ifind/mobile/${created.id}-0`,
-          image_url: media.uri,
-          mime_type: media.mimeType,
-          file_size_bytes: 102400,
-        });
+        const sig = await fetchUploadSignature(accessToken);
+        if (sig.configured && sig.cloud_name && sig.api_key && sig.signature) {
+          const form = new FormData();
+          form.append("file", {
+            uri: media.uri,
+            type: media.mimeType,
+            name: "report-photo.jpg",
+          } as unknown as Blob);
+          form.append("api_key", sig.api_key);
+          form.append("timestamp", String(sig.timestamp));
+          form.append("signature", sig.signature);
+          form.append("folder", sig.folder);
+          const upRes = await fetch(`https://api.cloudinary.com/v1_1/${sig.cloud_name}/image/upload`, {
+            method: "POST",
+            body: form,
+          });
+          const upData = (await upRes.json()) as { secure_url?: string };
+          if (upRes.ok && upData.secure_url) {
+            await attachReportImage(accessToken, created.id, {
+              cloudinary_public_id: `ifind/mobile/${created.id}-0`,
+              image_url: upData.secure_url,
+              mime_type: media.mimeType,
+              file_size_bytes: 102400,
+            });
+          }
+        }
       }
       setTitle("");
       setDescription("");
@@ -433,13 +455,23 @@ export function ReportScreen() {
               </Text>
             )}
             {categories.length > 0 && (
-              <Text style={styles.muted}>
-                Category:{" "}
-                {(() => {
-                  const cat = categories.find((c) => c.id === categoryId) ?? categories[0];
-                  return locale === "rw" ? cat.name_rw : locale === "fr" ? cat.name_fr : cat.name_en;
-                })()}
-              </Text>
+              <View style={styles.mtSm}>
+                <Text style={styles.muted}>Category:</Text>
+                <View style={styles.localeRow}>
+                  {categories.slice(0, 3).map((cat) => {
+                    const label = locale === "rw" ? cat.name_rw : locale === "fr" ? cat.name_fr : cat.name_en;
+                    return (
+                      <View key={cat.id} style={{ flex: 1 }}>
+                        <MobileButton
+                          label={label.split(" ")[0]}
+                          variant={categoryId === cat.id ? "primary" : "secondary"}
+                          onPress={() => setCategoryId(cat.id)}
+                        />
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
             )}
             <TextInput style={styles.input} placeholder="Item title" value={title} onChangeText={setTitle} />
             <TextInput
@@ -708,6 +740,17 @@ export function ProfileScreen() {
                   .catch((err: unknown) => setError(err instanceof Error ? err.message : "Failed"));
               }}
             />
+            <View style={styles.mtSm}>
+              <MobileButton
+                label="Resend Verification Email"
+                variant="secondary"
+                onPress={() => {
+                  void resendEmailVerification(accessToken)
+                    .then(() => setMsg("Verification email queued."))
+                    .catch((err: unknown) => setError(err instanceof Error ? err.message : "Failed"));
+                }}
+              />
+            </View>
             <TextInput
               style={styles.input}
               placeholder="Student / Staff ID"

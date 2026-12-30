@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 class StartConversationRequest(BaseModel):
     report_id: uuid.UUID
-    other_user_id: uuid.UUID
+    other_user_id: uuid.UUID | None = None
 
 
 class ConversationOut(BaseModel):

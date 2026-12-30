@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { fetchMyProfile, type MobileAuthResponse, type MobileUserProfile } from "../services/api";
-import { clearSessionTokens, getAccessToken, saveSessionTokens } from "../services/secureStorage";
+import { fetchMyProfile, logoutUser, type MobileAuthResponse, type MobileUserProfile } from "../services/api";
+import { clearSessionTokens, getAccessToken, getRefreshToken, saveSessionTokens } from "../services/secureStorage";
 
 interface MobileAuthContextValue {
   accessToken: string | null;
@@ -62,10 +62,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [accessToken, loadProfile]);
 
   const signOut = useCallback(async () => {
+    const refresh = await getRefreshToken();
+    if (accessToken && refresh) {
+      await logoutUser(accessToken, refresh).catch(() => undefined);
+    }
     await clearSessionTokens();
     setAccessToken(null);
     setProfile(null);
-  }, []);
+  }, [accessToken]);
 
   return (
     <AuthContext.Provider value={{ accessToken, profile, loading, setSession, refreshProfile, signOut }}>
