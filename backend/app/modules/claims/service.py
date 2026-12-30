@@ -379,16 +379,15 @@ class ClaimService:
         status_filter: str | None = None,
         campus_id: uuid.UUID | None = None,
     ) -> PaginatedResponse[ClaimAppealOut]:
-        if scope.role not in ("admin", "super_admin"):
-            raise ForbiddenError("Only an authorized Admin or Super Admin may list claim appeals.")
+        if scope.role != "admin":
+            raise ForbiddenError("Only an authorized Admin may list claim appeals.")
         stmt = (
             select(ClaimAppeal, Claim.campus_id)
             .join(Claim, ClaimAppeal.claim_id == Claim.id)
+            .where(Claim.campus_id.in_(scope.allowed_campus_ids))
         )
-        if not scope.institution_wide:
-            stmt = stmt.where(Claim.campus_id.in_(scope.allowed_campus_ids))
         if campus_id is not None:
-            scope.assert_campus_allowed(campus_id)
+            scope.assert_campus_access(campus_id)
             stmt = stmt.where(Claim.campus_id == campus_id)
         if status_filter is not None:
             stmt = stmt.where(ClaimAppeal.status == status_filter)

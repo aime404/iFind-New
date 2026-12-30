@@ -12,8 +12,7 @@ from app.models.reporting import Category
 ROLE_DEFINITIONS: tuple[tuple[int, str, str], ...] = (
     (1, "student", "University student account"),
     (2, "staff", "University staff account"),
-    (3, "admin", "Campus-scoped administrator"),
-    (4, "super_admin", "Institution-wide super administrator"),
+    (3, "admin", "UNILAK Kigali Campus administrator"),
 )
 
 DEFAULT_CATEGORIES: tuple[dict[str, object], ...] = (

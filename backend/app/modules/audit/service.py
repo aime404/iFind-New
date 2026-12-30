@@ -106,7 +106,7 @@ class AuditService:
         if campus_id is not None:
             scope.assert_campus_access(campus_id)
             stmt = stmt.where(AuditLog.campus_id == campus_id)
-        elif not scope.institution_wide:
+        else:
             stmt = stmt.where(AuditLog.campus_id.in_(scope.allowed_campus_ids))
         if action is not None:
             stmt = stmt.where(AuditLog.action == action)

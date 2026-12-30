@@ -1,4 +1,4 @@
-"""Campus Admin and Super Admin governance, dashboard metrics, discipline, and legal holds."""
+"""Single-campus Admin governance, dashboard metrics, discipline, and legal holds."""
 
 import uuid
 
@@ -9,12 +9,11 @@ from app.background import OutboxService
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError, ValidationDomainError
 from app.core.scope import CampusScopeContext
 from app.database.base import utc_now
-from app.models.campus import Campus, ExchangePoint
+from app.models.campus import ExchangePoint
 from app.models.claims import Claim, ClaimAppeal
 from app.models.communications import Message, MessageReport
 from app.models.custody import CustodyRecord, Handover
 from app.models.governance import (
-    AdminCampusAssignment,
     CustodianAssignment,
     DisciplinaryAction,
     DisciplinaryAppeal,
@@ -26,13 +25,9 @@ from app.models.identity import InstitutionalVerificationApplication, User
 from app.models.reporting import Report
 from app.modules.audit import AuditService
 from app.modules.campus_admin.schemas import (
-    AdminAssignmentOut,
-    AdminAssignmentRequest,
     AdminHandoverOut,
     AdminReportOut,
     AdminUserSummaryOut,
-    CampusMetricsRowOut,
-    CreateCampusRequest,
     CustodianAssignmentOut,
     CustodianAssignmentRequest,
     DashboardMetricsOut,
@@ -46,27 +41,18 @@ from app.modules.campus_admin.schemas import (
     ReleaseLegalHoldRequest,
     RevokeRequest,
     SubmitDisciplinaryAppealRequest,
-    SuperAdminOverviewOut,
     TempCustodyAuthOut,
     TempCustodyAuthRequest,
-    UpdateCampusRequest,
 )
 from app.modules.notifications.service import NotificationService
 
 
-def _require_super_admin(scope: CampusScopeContext) -> None:
-    if scope.role != "super_admin":
-        raise ForbiddenError("Super Admin privileges are required.")
-
-
 def _require_admin(scope: CampusScopeContext) -> None:
-    if scope.role not in ("admin", "super_admin"):
+    if scope.role != "admin":
         raise ForbiddenError("Administrative privileges are required.")
 
 
 def _campus_filter(stmt, model_cls, scope: CampusScopeContext):
-    if scope.institution_wide:
-        return stmt
     return stmt.where(model_cls.campus_id.in_(scope.allowed_campus_ids))
 
 
@@ -140,20 +126,16 @@ class CampusAdminService:
             select(func.count())
             .select_from(ClaimAppeal)
             .join(Claim, Claim.id == ClaimAppeal.claim_id)
-            .where(ClaimAppeal.status == "pending")
+            .where(ClaimAppeal.status == "pending", Claim.campus_id.in_(scope.allowed_campus_ids))
         )
-        if not scope.institution_wide:
-            ca_stmt = ca_stmt.where(Claim.campus_id.in_(scope.allowed_campus_ids))
         pending_claim_appeals = _count(ca_stmt)
 
         da_stmt = (
             select(func.count())
             .select_from(DisciplinaryAppeal)
             .join(DisciplinaryAction, DisciplinaryAction.id == DisciplinaryAppeal.disciplinary_action_id)
-            .where(DisciplinaryAppeal.decision == "pending")
+            .where(DisciplinaryAppeal.decision == "pending", DisciplinaryAction.campus_id.in_(scope.allowed_campus_ids))
         )
-        if not scope.institution_wide:
-            da_stmt = da_stmt.where(DisciplinaryAction.campus_id.in_(scope.allowed_campus_ids))
         pending_disc_appeals = _count(da_stmt)
 
         mr_stmt = (
@@ -174,137 +156,6 @@ class CampusAdminService:
             pending_claim_appeals=pending_claim_appeals,
             pending_disciplinary_appeals=pending_disc_appeals,
             pending_message_reports=pending_msg_reports,
-        )
-
-    @staticmethod
-    def list_all_campuses(db: Session, *, scope: CampusScopeContext) -> list[Campus]:
-        _require_super_admin(scope)
-        return list(db.execute(select(Campus).order_by(Campus.name.asc())).scalars().all())
-
-    @staticmethod
-    def create_campus(db: Session, *, actor: User, scope: CampusScopeContext, payload: CreateCampusRequest) -> Campus:
-        _require_super_admin(scope)
-        code = payload.code.strip().upper()
-        if db.execute(select(Campus.id).where(Campus.code == code)).scalar_one_or_none() is not None:
-            raise ConflictError("Campus code already exists.")
-        campus = Campus(code=code, name=payload.name.strip(), city=payload.city.strip(), is_active=True)
-        db.add(campus)
-        db.flush()
-        AuditService.record_event(
-            db,
-            action="CAMPUS_CREATED",
-            entity_type="campus",
-            entity_id=campus.id,
-            campus_id=campus.id,
-            actor_id=actor.id,
-        )
-        return campus
-
-    @staticmethod
-    def update_campus(
-        db: Session, *, actor: User, scope: CampusScopeContext, campus_id: uuid.UUID, payload: UpdateCampusRequest
-    ) -> Campus:
-        _require_super_admin(scope)
-        campus = db.execute(select(Campus).where(Campus.id == campus_id)).scalar_one_or_none()
-        if campus is None:
-            raise NotFoundError("Campus not found.")
-        if payload.name is not None:
-            campus.name = payload.name.strip()
-        if payload.city is not None:
-            campus.city = payload.city.strip()
-        if payload.is_active is not None:
-            campus.is_active = payload.is_active
-        db.flush()
-        AuditService.record_event(
-            db,
-            action="CAMPUS_UPDATED",
-            entity_type="campus",
-            entity_id=campus.id,
-            campus_id=campus.id,
-            actor_id=actor.id,
-        )
-        return campus
-
-    @staticmethod
-    def grant_admin_assignment(
-        db: Session, *, actor: User, scope: CampusScopeContext, payload: AdminAssignmentRequest
-    ) -> AdminAssignmentOut:
-        _require_super_admin(scope)
-        target = (
-            db.execute(select(User).options(joinedload(User.role)).where(User.id == payload.admin_user_id))
-            .unique()
-            .scalar_one_or_none()
-        )
-        if target is None or target.role.name != "admin":
-            raise ValidationDomainError("Target user must hold the 'admin' role.")
-        existing = db.execute(
-            select(AdminCampusAssignment.id).where(
-                AdminCampusAssignment.admin_user_id == payload.admin_user_id,
-                AdminCampusAssignment.campus_id == payload.campus_id,
-                AdminCampusAssignment.status == "active",
-            )
-        ).scalar_one_or_none()
-        if existing is not None:
-            raise ConflictError("Active admin assignment already exists for this campus.")
-        row = AdminCampusAssignment(
-            admin_user_id=payload.admin_user_id,
-            campus_id=payload.campus_id,
-            status="active",
-            granted_by=actor.id,
-            notes=payload.notes,
-        )
-        db.add(row)
-        db.flush()
-        AuditService.record_event(
-            db,
-            action="ADMIN_CAMPUS_GRANTED",
-            entity_type="admin_campus_assignment",
-            entity_id=row.id,
-            campus_id=row.campus_id,
-            actor_id=actor.id,
-        )
-        return AdminAssignmentOut(
-            id=row.id,
-            admin_user_id=row.admin_user_id,
-            campus_id=row.campus_id,
-            status=row.status,
-            granted_at=row.granted_at,
-            revoked_at=row.revoked_at,
-            notes=row.notes,
-        )
-
-    @staticmethod
-    def revoke_admin_assignment(
-        db: Session, *, actor: User, scope: CampusScopeContext, assignment_id: uuid.UUID
-    ) -> AdminAssignmentOut:
-        _require_super_admin(scope)
-        row = db.execute(
-            select(AdminCampusAssignment).where(AdminCampusAssignment.id == assignment_id)
-        ).scalar_one_or_none()
-        if row is None:
-            raise NotFoundError("Admin assignment not found.")
-        if row.status != "active":
-            raise ConflictError("Assignment is already revoked.")
-        row.status = "revoked"
-        row.revoked_by = actor.id
-        row.revoked_at = utc_now()
-        db.flush()
-        AuditService.record_event(
-            db,
-            action="ADMIN_CAMPUS_REVOKED",
-            entity_type="admin_campus_assignment",
-            entity_id=row.id,
-            campus_id=row.campus_id,
-            actor_id=actor.id,
-        )
-        return AdminAssignmentOut(
-            id=row.id,
-            admin_user_id=row.admin_user_id,
-            campus_id=row.campus_id,
-            status=row.status,
-            granted_at=row.granted_at,
-            revoked_at=row.revoked_at,
-            notes=row.notes,
         )
 
     @staticmethod
@@ -629,8 +480,8 @@ class CampusAdminService:
         appeal, action = row
         if action.campus_id is not None:
             scope.assert_campus_access(action.campus_id)
-        # Approved rule: original Admin reviews disciplinary appeals (Super Admin may also oversee)
-        if scope.role != "super_admin" and action.issued_by != admin_user.id:
+        # Approved rule: original issuing Admin reviews disciplinary appeals
+        if action.issued_by != admin_user.id:
             raise ForbiddenError("Disciplinary appeals must be reviewed by the original issuing Admin.")
 
         appeal.decision = payload.decision
@@ -806,9 +657,7 @@ class CampusAdminService:
         db: Session, *, scope: CampusScopeContext, campus_id: uuid.UUID | None = None, limit: int = 50
     ) -> list[AdminUserSummaryOut]:
         _require_admin(scope)
-        stmt = select(User).options(joinedload(User.role))
-        if not scope.institution_wide:
-            stmt = stmt.where(User.primary_campus_id.in_(scope.allowed_campus_ids))
+        stmt = select(User).options(joinedload(User.role)).where(User.primary_campus_id.in_(scope.allowed_campus_ids))
         if campus_id is not None:
             scope.assert_campus_access(campus_id)
             stmt = stmt.where(User.primary_campus_id == campus_id)
@@ -854,11 +703,11 @@ class CampusAdminService:
         db: Session, *, scope: CampusScopeContext, limit: int = 50
     ) -> list[DisciplinaryAppealOut]:
         _require_admin(scope)
-        stmt = select(DisciplinaryAppeal).join(
-            DisciplinaryAction, DisciplinaryAction.id == DisciplinaryAppeal.disciplinary_action_id
+        stmt = (
+            select(DisciplinaryAppeal)
+            .join(DisciplinaryAction, DisciplinaryAction.id == DisciplinaryAppeal.disciplinary_action_id)
+            .where(DisciplinaryAction.campus_id.in_(scope.allowed_campus_ids))
         )
-        if not scope.institution_wide:
-            stmt = stmt.where(DisciplinaryAction.campus_id.in_(scope.allowed_campus_ids))
         rows = db.execute(stmt.order_by(DisciplinaryAppeal.created_at.desc()).limit(limit)).scalars().all()
         return [
             DisciplinaryAppealOut(
@@ -873,69 +722,3 @@ class CampusAdminService:
             )
             for a in rows
         ]
-
-    @staticmethod
-    def get_super_admin_overview(db: Session, *, scope: CampusScopeContext) -> SuperAdminOverviewOut:
-        _require_super_admin(scope)
-        totals = CampusAdminService.get_dashboard_metrics(db, scope=scope)
-        now = utc_now()
-        campuses = db.execute(select(Campus).order_by(Campus.name.asc())).scalars().all()
-        rows: list[CampusMetricsRowOut] = []
-        for c in campuses:
-            active_reports = int(
-                db.execute(
-                    select(func.count())
-                    .select_from(Report)
-                    .where(Report.campus_id == c.id, Report.listing_status == "active")
-                ).scalar_one()
-            )
-            open_claims = int(
-                db.execute(
-                    select(func.count())
-                    .select_from(Claim)
-                    .where(
-                        Claim.campus_id == c.id,
-                        Claim.status.in_(("submitted", "under_review", "disputed", "inconclusive_held")),
-                    )
-                ).scalar_one()
-            )
-            custody_inv = int(
-                db.execute(
-                    select(func.count())
-                    .select_from(CustodyRecord)
-                    .where(CustodyRecord.campus_id == c.id, CustodyRecord.custody_status == "in_custody")
-                ).scalar_one()
-            )
-            overdue_cust = int(
-                db.execute(
-                    select(func.count())
-                    .select_from(CustodyRecord)
-                    .where(
-                        CustodyRecord.campus_id == c.id,
-                        CustodyRecord.custody_status == "in_custody",
-                        CustodyRecord.retention_due_at.is_not(None),
-                        CustodyRecord.retention_due_at <= now,
-                    )
-                ).scalar_one()
-            )
-            active_admins = int(
-                db.execute(
-                    select(func.count())
-                    .select_from(AdminCampusAssignment)
-                    .where(AdminCampusAssignment.campus_id == c.id, AdminCampusAssignment.status == "active")
-                ).scalar_one()
-            )
-            rows.append(
-                CampusMetricsRowOut(
-                    campus_id=c.id,
-                    campus_code=c.code,
-                    campus_name=c.name,
-                    is_active=c.is_active,
-                    active_reports=active_reports,
-                    open_claims=open_claims,
-                    custody_inventory=custody_inv,
-                    overdue_custody_items=overdue_cust,
-                    active_admins=active_admins,
-                )
-            )
-        return SuperAdminOverviewOut(totals=totals, campuses=rows)

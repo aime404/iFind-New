@@ -1,4 +1,4 @@
-"""Admin and Super Admin governance REST endpoints."""
+"""Single-campus Admin governance REST endpoints."""
 
 import uuid
 from typing import Annotated
@@ -16,17 +16,14 @@ from app.core.dependencies import (
 )
 from app.core.scope import CampusScopeContext
 from app.database.session import UnitOfWork
-from app.models.governance import AdminCampusAssignment, CustodianAssignment, LegalHold, TemporaryCustodyAuthorization
+from app.models.governance import CustodianAssignment, LegalHold, TemporaryCustodyAuthorization
 from app.models.identity import User
 from app.modules.audit import AuditService
 from app.modules.campus_admin.schemas import (
-    AdminAssignmentOut,
-    AdminAssignmentRequest,
     AdminHandoverOut,
     AdminReportOut,
     AdminUserSummaryOut,
     AuditLogOut,
-    CreateCampusRequest,
     CustodianAssignmentOut,
     CustodianAssignmentRequest,
     DashboardMetricsOut,
@@ -40,15 +37,13 @@ from app.modules.campus_admin.schemas import (
     ReleaseLegalHoldRequest,
     RevokeRequest,
     SubmitDisciplinaryAppealRequest,
-    SuperAdminOverviewOut,
     TempCustodyAuthOut,
     TempCustodyAuthRequest,
-    UpdateCampusRequest,
 )
-from app.modules.campus_admin.service import CampusAdminService, _require_admin, _require_super_admin
+from app.modules.campus_admin.service import CampusAdminService, _require_admin
 from app.schemas.common import PaginationParams
 
-campus_admin_router = APIRouter(tags=["Admin & Super Admin Governance"])
+campus_admin_router = APIRouter(tags=["Admin Governance"])
 
 
 @campus_admin_router.get("/admin/dashboard/metrics", response_model=DashboardMetricsOut)
@@ -57,14 +52,6 @@ def get_dashboard_metrics(
     db: Annotated[Session, Depends(get_db_session)],
 ) -> DashboardMetricsOut:
     return CampusAdminService.get_dashboard_metrics(db, scope=scope)
-
-
-@campus_admin_router.get("/super-admin/overview", response_model=SuperAdminOverviewOut)
-def get_super_admin_overview(
-    scope: Annotated[CampusScopeContext, Depends(get_actor_campus_scope)],
-    db: Annotated[Session, Depends(get_db_session)],
-) -> SuperAdminOverviewOut:
-    return CampusAdminService.get_super_admin_overview(db, scope=scope)
 
 
 @campus_admin_router.get("/admin/reports", response_model=list[AdminReportOut])
@@ -115,102 +102,13 @@ def list_disciplinary_appeals(
     return CampusAdminService.list_disciplinary_appeals(db, scope=scope, limit=limit)
 
 
-@campus_admin_router.get("/super-admin/campuses")
-def list_all_campuses(
-    scope: Annotated[CampusScopeContext, Depends(get_actor_campus_scope)],
-    db: Annotated[Session, Depends(get_db_session)],
-) -> list[dict[str, object]]:
-    rows = CampusAdminService.list_all_campuses(db, scope=scope)
-    return [{"id": str(c.id), "code": c.code, "name": c.name, "city": c.city, "is_active": c.is_active} for c in rows]
-
-
-@campus_admin_router.post("/super-admin/campuses", status_code=status.HTTP_201_CREATED)
-def create_campus(
-    payload: CreateCampusRequest,
-    current_user: Annotated[User, Depends(get_current_user)],
-    scope: Annotated[CampusScopeContext, Depends(get_actor_campus_scope)],
-    uow: Annotated[UnitOfWork, Depends(get_uow)],
-) -> dict[str, object]:
-    c = CampusAdminService.create_campus(uow.session, actor=current_user, scope=scope, payload=payload)
-    uow.commit()
-    return {"id": str(c.id), "code": c.code, "name": c.name, "city": c.city, "is_active": c.is_active}
-
-
-@campus_admin_router.patch("/super-admin/campuses/{campus_id}")
-def update_campus(
-    campus_id: uuid.UUID,
-    payload: UpdateCampusRequest,
-    current_user: Annotated[User, Depends(get_current_user)],
-    scope: Annotated[CampusScopeContext, Depends(get_actor_campus_scope)],
-    uow: Annotated[UnitOfWork, Depends(get_uow)],
-) -> dict[str, object]:
-    c = CampusAdminService.update_campus(
-        uow.session, actor=current_user, scope=scope, campus_id=campus_id, payload=payload
-    )
-    uow.commit()
-    return {"id": str(c.id), "code": c.code, "name": c.name, "city": c.city, "is_active": c.is_active}
-
-
-@campus_admin_router.get("/super-admin/admin-assignments", response_model=list[AdminAssignmentOut])
-def list_admin_assignments(
-    scope: Annotated[CampusScopeContext, Depends(get_actor_campus_scope)],
-    db: Annotated[Session, Depends(get_db_session)],
-) -> list[AdminAssignmentOut]:
-    _require_super_admin(scope)
-    rows = db.execute(select(AdminCampusAssignment).order_by(AdminCampusAssignment.granted_at.desc())).scalars().all()
-    return [
-        AdminAssignmentOut(
-            id=r.id,
-            admin_user_id=r.admin_user_id,
-            campus_id=r.campus_id,
-            status=r.status,
-            granted_at=r.granted_at,
-            revoked_at=r.revoked_at,
-            notes=r.notes,
-        )
-        for r in rows
-    ]
-
-
-@campus_admin_router.post(
-    "/super-admin/admin-assignments",
-    response_model=AdminAssignmentOut,
-    status_code=status.HTTP_201_CREATED,
-)
-def grant_admin_assignment(
-    payload: AdminAssignmentRequest,
-    current_user: Annotated[User, Depends(get_current_user)],
-    scope: Annotated[CampusScopeContext, Depends(get_actor_campus_scope)],
-    uow: Annotated[UnitOfWork, Depends(get_uow)],
-) -> AdminAssignmentOut:
-    res = CampusAdminService.grant_admin_assignment(uow.session, actor=current_user, scope=scope, payload=payload)
-    uow.commit()
-    return res
-
-
-@campus_admin_router.post("/super-admin/admin-assignments/{assignment_id}/revoke", response_model=AdminAssignmentOut)
-def revoke_admin_assignment(
-    assignment_id: uuid.UUID,
-    current_user: Annotated[User, Depends(get_current_user)],
-    scope: Annotated[CampusScopeContext, Depends(get_actor_campus_scope)],
-    uow: Annotated[UnitOfWork, Depends(get_uow)],
-) -> AdminAssignmentOut:
-    res = CampusAdminService.revoke_admin_assignment(
-        uow.session, actor=current_user, scope=scope, assignment_id=assignment_id
-    )
-    uow.commit()
-    return res
-
-
 @campus_admin_router.get("/admin/custodian-assignments", response_model=list[CustodianAssignmentOut])
 def list_custodian_assignments(
     scope: Annotated[CampusScopeContext, Depends(get_actor_campus_scope)],
     db: Annotated[Session, Depends(get_db_session)],
 ) -> list[CustodianAssignmentOut]:
     _require_admin(scope)
-    stmt = select(CustodianAssignment)
-    if not scope.institution_wide:
-        stmt = stmt.where(CustodianAssignment.campus_id.in_(scope.allowed_campus_ids))
+    stmt = select(CustodianAssignment).where(CustodianAssignment.campus_id.in_(scope.allowed_campus_ids))
     rows = db.execute(stmt.order_by(CustodianAssignment.granted_at.desc())).scalars().all()
     return [
         CustodianAssignmentOut(
@@ -265,9 +163,9 @@ def list_temp_custody_auths(
     db: Annotated[Session, Depends(get_db_session)],
 ) -> list[TempCustodyAuthOut]:
     _require_admin(scope)
-    stmt = select(TemporaryCustodyAuthorization)
-    if not scope.institution_wide:
-        stmt = stmt.where(TemporaryCustodyAuthorization.campus_id.in_(scope.allowed_campus_ids))
+    stmt = select(TemporaryCustodyAuthorization).where(
+        TemporaryCustodyAuthorization.campus_id.in_(scope.allowed_campus_ids)
+    )
     rows = db.execute(stmt.order_by(TemporaryCustodyAuthorization.created_at.desc())).scalars().all()
     return [
         TempCustodyAuthOut(
@@ -389,9 +287,7 @@ def list_legal_holds(
     db: Annotated[Session, Depends(get_db_session)],
 ) -> list[LegalHoldOut]:
     _require_admin(scope)
-    stmt = select(LegalHold)
-    if not scope.institution_wide:
-        stmt = stmt.where(LegalHold.campus_id.in_(scope.allowed_campus_ids))
+    stmt = select(LegalHold).where(LegalHold.campus_id.in_(scope.allowed_campus_ids))
     rows = db.execute(stmt.order_by(LegalHold.placed_at.desc())).scalars().all()
     return [
         LegalHoldOut(

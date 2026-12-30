@@ -34,10 +34,6 @@ class BaseCampusScopedRepository[ModelT: CampusScopedModel]:
         if campus_id is not None:
             self.scope.assert_campus_access(campus_id)
             return stmt.where(self.model.campus_id == campus_id)
-        if self.scope.institution_wide:
-            if self.scope.role != "super_admin":
-                raise ForbiddenError("Institution-wide scope is restricted to super_admin.")
-            return stmt
         if not self.scope.allowed_campus_ids:
             raise ForbiddenError("No campus scope is assigned for this actor.")
         return stmt.where(self.model.campus_id.in_(self.scope.allowed_campus_ids))

@@ -61,43 +61,26 @@ def test_campus_scope_context_fail_closed_and_tamper_resistance() -> None:
 
     # Role escalation / forgery attempts
     for role in ("student", "staff", "admin"):
-        with pytest.raises(ForbiddenError, match="super_admin"):
-            CampusScopeContext(
-                actor_id=actor,
-                role=role,
-                allowed_campus_ids=frozenset({c1}),
-                institution_wide=True,
-            )
         with pytest.raises(ForbiddenError, match="No campus scope"):
             CampusScopeContext(
                 actor_id=actor,
                 role=role,
                 allowed_campus_ids=frozenset(),
-                institution_wide=False,
             )
 
-    with pytest.raises(ForbiddenError, match="Invalid actor role"):
-        CampusScopeContext(
-            actor_id=actor,
-            role="SUPER_ADMIN",  # type: ignore[arg-type]
-            allowed_campus_ids=frozenset({c1}),
-            institution_wide=False,
-        )
+    for invalid_role in ("SUPER_ADMIN", "super_admin"):
+        with pytest.raises(ForbiddenError, match="Invalid actor role"):
+            CampusScopeContext(
+                actor_id=actor,
+                role=invalid_role,  # type: ignore[arg-type]
+                allowed_campus_ids=frozenset({c1}),
+            )
 
     with pytest.raises(ForbiddenError, match="exactly one primary campus"):
         CampusScopeContext(
             actor_id=actor,
             role="student",
             allowed_campus_ids=frozenset({c1, c2}),
-            institution_wide=False,
-        )
-
-    with pytest.raises(ForbiddenError, match="attributable actor_id"):
-        CampusScopeContext(
-            actor_id=None,
-            role="super_admin",
-            allowed_campus_ids=frozenset(),
-            institution_wide=True,
         )
 
     # Mutable-set tampering cannot expand campus permissions
@@ -106,7 +89,6 @@ def test_campus_scope_context_fail_closed_and_tamper_resistance() -> None:
         actor_id=actor,
         role="admin",
         allowed_campus_ids=mutable_campuses,  # type: ignore[arg-type]
-        institution_wide=False,
     )
     mutable_campuses.add(c2)
     assert isinstance(tamper_test_scope.allowed_campus_ids, frozenset)
@@ -114,17 +96,14 @@ def test_campus_scope_context_fail_closed_and_tamper_resistance() -> None:
     with pytest.raises(ForbiddenError, match="Cross-campus"):
         tamper_test_scope.assert_campus_access(c2)
 
-    # Multi-campus Admin assignments
+    # Admin campus scope checks
     admin_scope = CampusScopeContext.for_admin_campuses(actor_id=actor, campus_ids={c1, c2})
     admin_scope.assert_campus_access(c1)
     admin_scope.assert_campus_access(c2)
     with pytest.raises(ForbiddenError, match="Cross-campus"):
         admin_scope.assert_campus_access(c3)
-
-    sa_scope = CampusScopeContext.for_super_admin(actor_id=actor)
-    sa_scope.assert_campus_access(c3)
     with pytest.raises(ForbiddenError, match="Campus identifier is required"):
-        sa_scope.assert_campus_access(None)
+        admin_scope.assert_campus_access(None)
 
 
 @pytest.mark.postgres_integration
@@ -217,13 +196,6 @@ def test_campus_scoped_repository_enforces_isolation_and_cross_campus_negative_p
         assert {i.id for i in items_ab} == {ep_a.id, ep_b.id}
         with pytest.raises(ForbiddenError, match="Cross-campus"):
             repo_ab.list_paginated(PaginationParams(), campus_id=campus_c.id)
-
-        # Super Admin institution-wide scope sees across campuses
-        sa_scope = CampusScopeContext.for_super_admin(actor_id=actor_id)
-        repo_sa = _ExchangePointRepo(db, sa_scope)
-        items_sa, total_sa = repo_sa.list_paginated(PaginationParams(limit=50, offset=0))
-        assert total_sa >= 2
-        assert {ep_a.id, ep_b.id}.issubset({i.id for i in items_sa})
     finally:
         db.close()
         outer_tx.rollback()

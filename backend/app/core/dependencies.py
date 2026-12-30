@@ -89,8 +89,6 @@ def get_actor_campus_scope(
 ) -> CampusScopeContext:
     """Build authoritative CampusScopeContext from the authenticated User."""
     role_name: RoleName = current_user.role.name  # type: ignore[assignment]
-    if role_name == "super_admin":
-        return CampusScopeContext.for_super_admin(actor_id=current_user.id)
     if role_name == "admin":
         assigned_ids = set(
             db.execute(

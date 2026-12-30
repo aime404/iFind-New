@@ -1,6 +1,6 @@
 export type Locale = "en" | "rw" | "fr";
 
-export type UserRole = "student" | "staff" | "admin" | "super_admin";
+export type UserRole = "student" | "staff" | "admin";
 
 export type ListingStatus =
   | "pending_moderation"

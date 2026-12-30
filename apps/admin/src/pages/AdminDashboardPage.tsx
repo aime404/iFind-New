@@ -4,10 +4,8 @@ import {
   fetchAdminApiStatus,
   fetchAdminDashboardMetrics,
   fetchAdminReports,
-  fetchSuperAdminOverview,
   type AdminDashboardMetrics,
   type AdminReportItem,
-  type SuperAdminOverview,
 } from "../lib/api";
 import { useLocale } from "../i18n/LocaleContext";
 import { useAdminAuth } from "../auth/AdminAuthContext";
@@ -15,19 +13,18 @@ import { Card, DataTable, Input, PageHero, StatCard, StatusBadge } from "../comp
 
 export function AdminDashboardPage() {
   const { t } = useLocale();
-  const { token, role } = useAdminAuth();
+  const { token } = useAdminAuth();
   const [status, setStatus] = useState<{
     health: HealthResponse;
     readiness: ReadinessResponse;
   } | null>(null);
   const [metrics, setMetrics] = useState<AdminDashboardMetrics | null>(null);
-  const [overview, setOverview] = useState<SuperAdminOverview | null>(null);
   const [reports, setReports] = useState<AdminReportItem[]>([]);
   const [reportFilter, setReportFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadDashboard = useCallback(async (authToken: string | null, authRole: string | null, signal?: AbortSignal) => {
+  const loadDashboard = useCallback(async (authToken: string | null, signal?: AbortSignal) => {
     try {
       const apiStat = await fetchAdminApiStatus(signal);
       setStatus(apiStat);
@@ -38,11 +35,6 @@ export function AdminDashboardPage() {
         ]);
         setMetrics(m);
         setReports(reps);
-        if (authRole === "super_admin") {
-          fetchSuperAdminOverview(authToken, signal)
-            .then((ov) => setOverview(ov))
-            .catch(() => undefined);
-        }
       }
       setError(null);
     } catch (err: unknown) {
@@ -55,9 +47,9 @@ export function AdminDashboardPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadDashboard(token, role, controller.signal);
+    void loadDashboard(token, controller.signal);
     return () => controller.abort();
-  }, [loadDashboard, role, token]);
+  }, [loadDashboard, token]);
 
   const metricCards = metrics
     ? [
@@ -123,9 +115,9 @@ export function AdminDashboardPage() {
   return (
     <div className="space-y-6">
       <PageHero
-        badge={role === "super_admin" || overview ? t("admin.superAdminScope") : t("admin.campusScoped")}
+        badge={t("admin.campusScoped")}
         title={t("nav.dashboard")}
-        subtitle={overview ? t("admin.dashboardDescSuper") : t("admin.dashboardDescCampus")}
+        subtitle={t("admin.dashboardDescCampus")}
         actions={
           status ? (
             <span className="rounded-full border border-emerald-400/30 bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-200">
@@ -186,33 +178,6 @@ export function AdminDashboardPage() {
               </div>
             ))}
           </div>
-        </Card>
-      )}
-
-      {overview && (
-        <Card className="space-y-3">
-          <h2 className="text-base font-bold text-slate-900">
-            {t("admin.campusBreakdown")} ({overview.campuses.length})
-          </h2>
-          <DataTable
-            headers={["Campus", "Status", "Active Reports", "Open Claims", "Custody", "Overdue", "Active Admins"]}
-            rows={overview.campuses.map((c) => [
-              <span key="name" className="font-semibold text-slate-900">
-                {c.campus_code} — {c.campus_name}
-              </span>,
-              <StatusBadge
-                key="status"
-                label={c.is_active ? "Active" : "Inactive"}
-                tone={c.is_active ? "emerald" : "amber"}
-              />,
-              c.active_reports,
-              c.open_claims,
-              c.custody_inventory,
-              c.overdue_custody_items,
-              c.active_admins,
-            ])}
-            emptyMessage={t("state.empty")}
-          />
         </Card>
       )}
 

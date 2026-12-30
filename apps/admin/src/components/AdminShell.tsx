@@ -6,7 +6,7 @@ import { useAdminAuth } from "../auth/AdminAuthContext";
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const { locale, setLocale, t } = useLocale();
-  const { role, fullName, signOut } = useAdminAuth();
+  const { fullName, signOut } = useAdminAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const navItems = [
@@ -58,7 +58,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <div className="mt-4 space-y-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-xs text-blue-100">
           <div className="font-semibold text-white">{fullName ?? "Administrator"}</div>
           <div className="text-[11px] text-blue-200/90">
-            {t("admin.scopeLabel")}: {role === "super_admin" ? t("admin.superAdminScope") : t("app.institution")}
+            {t("admin.scopeLabel")}: {t("app.institution")}
           </div>
         </div>
         {navList}
@@ -96,7 +96,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <div className="min-w-0">
             <span className="font-bold text-navy-900">{t("app.brand")} Admin</span>
             <span className="ml-2 rounded bg-surface-tint px-1.5 py-0.5 text-[10px] font-semibold text-electric-700">
-              {role === "super_admin" ? "Super Admin" : t("app.institution")}
+              {t("app.institution")}
             </span>
           </div>
           <div className="flex items-center gap-2">

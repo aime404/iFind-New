@@ -230,19 +230,3 @@ class AdminUserSummaryOut(BaseModel):
     deactivation_effective_at: datetime | None
     created_at: datetime
 
-
-class CampusMetricsRowOut(BaseModel):
-    campus_id: uuid.UUID
-    campus_code: str
-    campus_name: str
-    is_active: bool
-    active_reports: int
-    open_claims: int
-    custody_inventory: int
-    overdue_custody_items: int
-    active_admins: int
-
-
-class SuperAdminOverviewOut(BaseModel):
-    totals: DashboardMetricsOut
-    campuses: list[CampusMetricsRowOut]

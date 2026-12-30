@@ -141,7 +141,7 @@ class CustodyService:
         payload: CustodyIntakeRequest,
     ) -> CustodyRecordOut:
         report = ReportRepository(db, scope).get_by_id_or_raise(payload.report_id)
-        is_admin = scope.role in ("admin", "super_admin")
+        is_admin = scope.role == "admin"
         custody_auth_id = _has_active_custody_auth(
             db, user_id=current_user.id, campus_id=report.campus_id, exchange_point_id=payload.exchange_point_id
         )
@@ -326,7 +326,7 @@ class CustodyService:
         custody_id: uuid.UUID,
         payload: ToggleQrRequest,
     ) -> CustodyRecordOut:
-        if scope.role not in ("admin", "super_admin"):
+        if scope.role != "admin":
             raise ForbiddenError("Only authorized Admins can control custody QR codes.")
         custody = _CustodyRepo(db, scope).get_by_id_or_raise(custody_id)
         custody.qr_enabled = payload.enabled
@@ -351,7 +351,7 @@ class CustodyService:
     ) -> list[HandoverOut]:
         repo = _HandoverRepo(db, scope)
         stmt = repo._base_select()
-        if scope.role not in ("admin", "super_admin"):
+        if scope.role != "admin":
             stmt = stmt.where(
                 (Handover.expected_releaser_id == current_user.id)
                 | (Handover.expected_recipient_id == current_user.id)
@@ -384,7 +384,7 @@ class CustodyService:
                 auth_ref_id = _has_active_custody_auth(
                     db, user_id=current_user.id, campus_id=handover.campus_id
                 )
-                if auth_ref_id is None and scope.role not in ("admin", "super_admin"):
+                if auth_ref_id is None and scope.role != "admin":
                     raise ForbiddenError("Active Custodian authorization is required for Pathway B release.")
                 conf_role = "custodian_released"
             else:
@@ -481,14 +481,12 @@ class CustodyService:
         limit: int = 50,
         offset: int = 0,
     ) -> list[CustodyRecordOut]:
-        if scope.role not in ("admin", "super_admin", "staff"):
+        if scope.role not in ("admin", "staff"):
             raise ForbiddenError("Custody inventory listing is restricted to authorized personnel.")
         repo = _CustodyRepo(db, scope)
-        stmt = select(CustodyRecord)
-        if not scope.institution_wide:
-            stmt = stmt.where(CustodyRecord.campus_id.in_(scope.allowed_campus_ids))
+        stmt = select(CustodyRecord).where(CustodyRecord.campus_id.in_(scope.allowed_campus_ids))
         if campus_id is not None:
-            scope.assert_campus_allowed(campus_id)
+            scope.assert_campus_access(campus_id)
             stmt = stmt.where(CustodyRecord.campus_id == campus_id)
         if status_filter is not None:
             stmt = stmt.where(CustodyRecord.custody_status == status_filter)
@@ -519,7 +517,7 @@ class CustodyService:
         handover = db.execute(
             select(Handover).where(Handover.id == handover_id).with_for_update()
         ).scalar_one()
-        is_admin = scope.role in ("admin", "super_admin")
+        is_admin = scope.role == "admin"
         is_participant = current_user.id in (handover.expected_releaser_id, handover.expected_recipient_id)
         if not is_admin and not is_participant:
             raise ForbiddenError("Only an authorized Admin or handover participant may cancel.")

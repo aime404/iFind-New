@@ -100,24 +100,26 @@ def _run_governance_lifecycle_assertions(
     SessionLocal, app, campus_id: uuid.UUID, category_id: uuid.UUID, exchange_point_id: uuid.UUID, uid: str
 ) -> None:
     with SessionLocal() as db:
-        super_admin = _mk_user(db, role_id=4, campus_id=None, name="Super Admin", email=f"sa-{uid}@unilak.ac.rw")
         admin_a = _mk_user(db, role_id=3, campus_id=campus_id, name="Admin A", email=f"aa-{uid}@unilak.ac.rw")
         admin_b = _mk_user(db, role_id=3, campus_id=campus_id, name="Admin B", email=f"ab-{uid}@unilak.ac.rw")
         staff_user = _mk_user(db, role_id=2, campus_id=campus_id, name="Staff User", email=f"st-{uid}@unilak.ac.rw")
         student = _mk_user(db, role_id=1, campus_id=campus_id, name="Student User", email=f"stu-{uid}@unilak.ac.rw")
+        other_campus = Campus(code=f"NY-{uid[:4]}", name="Other Campus", city="Nyanza", is_active=False)
+        db.add(other_campus)
+        db.flush()
+        other_campus_id = str(other_campus.id)
         db.add(
             AdminCampusAssignment(
-                admin_user_id=admin_a.id, campus_id=campus_id, status="active", granted_by=super_admin.id
+                admin_user_id=admin_a.id, campus_id=campus_id, status="active", granted_by=admin_a.id
             )
         )
         db.add(
             AdminCampusAssignment(
-                admin_user_id=admin_b.id, campus_id=campus_id, status="active", granted_by=super_admin.id
+                admin_user_id=admin_b.id, campus_id=campus_id, status="active", granted_by=admin_a.id
             )
         )
         db.commit()
 
-        sa_token = create_access_token(user_id=super_admin.id, role="super_admin", campus_id=None)
         aa_token = create_access_token(user_id=admin_a.id, role="admin", campus_id=campus_id)
         ab_token = create_access_token(user_id=admin_b.id, role="admin", campus_id=campus_id)
         staff_token = create_access_token(user_id=staff_user.id, role="staff", campus_id=campus_id)
@@ -136,16 +138,15 @@ def _run_governance_lifecycle_assertions(
         assert "active_reports" in dash_res.json()
         assert "overdue_custody_items" in dash_res.json()
 
-        # Super Admin institution-wide overview (Campus Admin 403, Super Admin 200)
-        assert (
-            client.get(
-                "/api/v1/super-admin/overview", headers={"Authorization": f"Bearer {aa_token}"}
-            ).status_code
-            == 403
-        )
-        ov_res = client.get("/api/v1/super-admin/overview", headers={"Authorization": f"Bearer {sa_token}"})
-        assert ov_res.status_code == 200
-        assert "totals" in ov_res.json() and len(ov_res.json()["campuses"]) >= 1
+        # Obsolete Super Admin endpoints are removed (404)
+        for obsolete in (
+            "/api/v1/super-admin/overview",
+            "/api/v1/super-admin/campuses",
+            "/api/v1/super-admin/admin-assignments",
+        ):
+            assert (
+                client.get(obsolete, headers={"Authorization": f"Bearer {aa_token}"}).status_code == 404
+            )
 
         # Admin operational list endpoints (Student 403, Admin 200)
         for ep in (
@@ -158,46 +159,7 @@ def _run_governance_lifecycle_assertions(
             assert client.get(ep, headers={"Authorization": f"Bearer {stu_token}"}).status_code == 403
             assert client.get(ep, headers={"Authorization": f"Bearer {aa_token}"}).status_code == 200
 
-        # 2. Super Admin campus CRUD (Campus Admin gets 403)
-        assert (
-            client.post(
-                "/api/v1/super-admin/campuses",
-                headers={"Authorization": f"Bearer {aa_token}"},
-                json={"code": f"RW-{uid[:4]}", "name": "Blocked Campus", "city": "Rwamagana"},
-            ).status_code
-            == 403
-        )
-        new_campus_res = client.post(
-            "/api/v1/super-admin/campuses",
-            headers={"Authorization": f"Bearer {sa_token}"},
-            json={"code": f"NY-{uid[:4]}", "name": "Nyanza Campus", "city": "Nyanza"},
-        )
-        assert new_campus_res.status_code == 201
-        other_campus_id = new_campus_res.json()["id"]
-        patch_campus = client.patch(
-            f"/api/v1/super-admin/campuses/{other_campus_id}",
-            headers={"Authorization": f"Bearer {sa_token}"},
-            json={"is_active": False},
-        )
-        assert patch_campus.status_code == 200
-        assert patch_campus.json()["is_active"] is False
-
-        # 3. Super Admin admin-assignment grant/revoke + cross-campus 403
-        assign_res = client.post(
-            "/api/v1/super-admin/admin-assignments",
-            headers={"Authorization": f"Bearer {sa_token}"},
-            json={"admin_user_id": str(admin_b.id), "campus_id": other_campus_id, "notes": "Temp coverage"},
-        )
-        assert assign_res.status_code == 201
-        assign_id = assign_res.json()["id"]
-        revoke_assign = client.post(
-            f"/api/v1/super-admin/admin-assignments/{assign_id}/revoke",
-            headers={"Authorization": f"Bearer {sa_token}"},
-        )
-        assert revoke_assign.status_code == 200
-        assert revoke_assign.json()["status"] == "revoked"
-
-        # 4. Custodian & temporary custody authorization + cross-campus 403
+        # 2. Custodian & temporary custody authorization + cross-campus 403
         assert (
             client.post(
                 "/api/v1/admin/custodian-assignments",

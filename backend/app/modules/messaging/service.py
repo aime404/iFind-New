@@ -341,15 +341,14 @@ class MessagingService:
         *,
         scope: CampusScopeContext,
     ) -> list[MessageReportOut]:
-        if scope.role not in ("admin", "super_admin"):
+        if scope.role != "admin":
             raise ForbiddenError("Administrative privileges required.")
         stmt = (
             select(MessageReport, Message, Conversation)
             .join(Message, Message.id == MessageReport.message_id)
             .join(Conversation, Conversation.id == Message.conversation_id)
+            .where(Conversation.campus_id.in_(scope.allowed_campus_ids))
         )
-        if not scope.institution_wide:
-            stmt = stmt.where(Conversation.campus_id.in_(scope.allowed_campus_ids))
         rows = db.execute(stmt.order_by(MessageReport.created_at.desc())).all()
         return [
             MessageReportOut(
@@ -376,7 +375,7 @@ class MessagingService:
         report_id: uuid.UUID,
         payload: DecideMessageReportRequest,
     ) -> MessageReportOut:
-        if scope.role not in ("admin", "super_admin"):
+        if scope.role != "admin":
             raise ForbiddenError("Administrative privileges required.")
         row = db.execute(
             select(MessageReport, Message, Conversation)

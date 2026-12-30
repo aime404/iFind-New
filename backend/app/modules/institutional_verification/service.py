@@ -76,7 +76,7 @@ class InstitutionalVerificationService:
         campus_id: uuid.UUID | None = None,
         status_filter: str | None = None,
     ) -> PaginatedResponse[VerificationApplicationAdminOut]:
-        if scope.role not in ("admin", "super_admin"):
+        if scope.role != "admin":
             raise ForbiddenError("Administrative privileges required.")
         repo = _VerificationAppRepo(db, scope)
         items, total = repo.list_paginated(
@@ -116,7 +116,7 @@ class InstitutionalVerificationService:
         application_id: uuid.UUID,
         payload: DecideVerificationApplicationRequest,
     ) -> VerificationApplicationAdminOut:
-        if scope.role not in ("admin", "super_admin"):
+        if scope.role != "admin":
             raise ForbiddenError("Administrative privileges required.")
         repo = _VerificationAppRepo(db, scope)
         app_row = repo.get_by_id_or_raise(application_id)

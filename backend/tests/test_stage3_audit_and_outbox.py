@@ -303,10 +303,14 @@ def test_outbox_worker_retries_dead_letter_and_stale_lease_recovery(stage3_test_
             assert {"JOB_LEASE_RECOVERED", "JOB_FAILED_RETRY_SCHEDULED", "JOB_DEAD_LETTERED"}.issubset(audit_actions)
 
             # Verify AuditService.list_events respects CampusScopeContext
-            sa_scope = CampusScopeContext.for_super_admin(actor_id=uuid.uuid4())
+            from app.database.seed import seed_reference_data
             from app.schemas.common import PaginationParams
 
-            logs = AuditService.list_events(db, sa_scope, PaginationParams(limit=10, offset=0))
+            seed_info = seed_reference_data(db)
+            admin_scope = CampusScopeContext.for_single_campus(
+                actor_id=uuid.uuid4(), role="admin", campus_id=seed_info["campus_id"]
+            )
+            logs = AuditService.list_events(db, admin_scope, PaginationParams(limit=10, offset=0))
             assert all(isinstance(entry, AuditLog) for entry in logs)
     finally:
         with SessionLocal() as cleanup_db:
@@ -335,7 +339,7 @@ def test_audit_list_events_enforces_campus_isolation(stage3_test_engine) -> None
 
         ev_a = AuditService.record_event(db, action=f"ACT_{suffix}", entity_type="report", campus_id=campus_a.id)
         ev_b = AuditService.record_event(db, action=f"ACT_{suffix}", entity_type="report", campus_id=campus_b.id)
-        ev_sys = AuditService.record_event(db, action=f"ACT_{suffix}", entity_type="system", campus_id=None)
+        AuditService.record_event(db, action=f"ACT_{suffix}", entity_type="system", campus_id=None)
 
         scope_a = CampusScopeContext.for_single_campus(actor_id=uuid.uuid4(), role="admin", campus_id=campus_a.id)
         logs_a = AuditService.list_events(db, scope_a, PaginationParams(limit=50, offset=0), action=f"ACT_{suffix}")
@@ -349,9 +353,9 @@ def test_audit_list_events_enforces_campus_isolation(stage3_test_engine) -> None
                 campus_id=campus_b.id,
             )
 
-        sa_scope = CampusScopeContext.for_super_admin(actor_id=uuid.uuid4())
-        logs_sa = AuditService.list_events(db, sa_scope, PaginationParams(limit=50, offset=0), action=f"ACT_{suffix}")
-        assert {row.id for row in logs_sa} == {ev_a.id, ev_b.id, ev_sys.id}
+        scope_ab = CampusScopeContext.for_admin_campuses(actor_id=uuid.uuid4(), campus_ids={campus_a.id, campus_b.id})
+        logs_ab = AuditService.list_events(db, scope_ab, PaginationParams(limit=50, offset=0), action=f"ACT_{suffix}")
+        assert {row.id for row in logs_ab} == {ev_a.id, ev_b.id}
     finally:
         db.close()
         outer_tx.rollback()

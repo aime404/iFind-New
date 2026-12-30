@@ -14,13 +14,11 @@ import {
   acknowledgeCustodyReceipt,
   cancelAdminHandover,
   confirmAdminHandoverRelease,
-  createCampus,
   decideAdminClaim,
   decideClaimAppeal,
   decideDisciplinaryAppeal,
   decideMessageReport,
   decideVerificationApplication,
-  fetchAdminAssignments,
   fetchAdminClaims,
   fetchAdminHandovers,
   fetchAdminUsers,
@@ -30,12 +28,10 @@ import {
   fetchCustodyInventory,
   fetchDisciplinaryActions,
   fetchDisciplinaryAppeals,
-  fetchGovernanceCampuses,
   fetchLegalHolds,
   fetchMessageReports,
   fetchTempCustodyAuths,
   fetchVerificationQueue,
-  grantAdminAssignment,
   grantCustodianAssignment,
   grantTempCustodyAuth,
   issueDisciplinaryAction,
@@ -43,11 +39,8 @@ import {
   registerCustodyIntake,
   reinstateAdminUser,
   releaseLegalHold,
-  revokeAdminAssignment,
   revokeCustodianAssignment,
   revokeTempCustodyAuth,
-  toggleCampusActive,
-  type AdminAssignmentItem,
   type AdminClaim,
   type AdminHandoverItem,
   type AdminMessageReport,
@@ -58,7 +51,6 @@ import {
   type CustodyRecordItem,
   type DisciplinaryActionItem,
   type DisciplinaryAppealItem,
-  type GovernanceCampus,
   type LegalHoldItem,
   type TempCustodyAuthItem,
   type VerificationAppAdmin,
@@ -459,17 +451,15 @@ export function CustodyConsolePage() {
   );
 }
 
-type PolicyTab = "appeals" | "custodians" | "users" | "legal" | "campuses";
+type PolicyTab = "appeals" | "custodians" | "users" | "legal";
 
 export function CampusPolicyPage() {
-  const { token, role } = useAdminAuth();
+  const { token } = useAdminAuth();
   const { t } = useLocale();
   const [activeTab, setActiveTab] = useState<PolicyTab>("appeals");
 
   const [reports, setReports] = useState<AdminMessageReport[]>([]);
   const [appeals, setAppeals] = useState<ClaimAppealItem[]>([]);
-  const [campuses, setCampuses] = useState<GovernanceCampus[]>([]);
-  const [adminAssigns, setAdminAssigns] = useState<AdminAssignmentItem[]>([]);
   const [custodians, setCustodians] = useState<CustodianAssignmentItem[]>([]);
   const [tempAuths, setTempAuths] = useState<TempCustodyAuthItem[]>([]);
   const [users, setUsers] = useState<AdminUserSummary[]>([]);
@@ -480,11 +470,6 @@ export function CampusPolicyPage() {
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  const [newCampusCode, setNewCampusCode] = useState("");
-  const [newCampusName, setNewCampusName] = useState("");
-  const [newCampusCity, setNewCampusCity] = useState("");
-  const [assignAdminUserId, setAssignAdminUserId] = useState("");
-  const [assignCampusId, setAssignCampusId] = useState("");
   const [custUserId, setCustUserId] = useState("");
   const [custCampusId, setCustCampusId] = useState("");
   const [discUserId, setDiscUserId] = useState("");
@@ -503,12 +488,9 @@ export function CampusPolicyPage() {
 
   const loadAll = useCallback(async (authToken: string, signal?: AbortSignal) => {
     try {
-      const isSuperAdmin = role === "super_admin";
-      const [reps, apps, camps, aas, custs, tas, us, das, dapps, lhs, logs] = await Promise.all([
+      const [reps, apps, custs, tas, us, das, dapps, lhs, logs] = await Promise.all([
         fetchMessageReports(authToken, signal),
         fetchClaimAppeals(authToken, signal),
-        isSuperAdmin ? fetchGovernanceCampuses(authToken, signal) : Promise.resolve([]),
-        isSuperAdmin ? fetchAdminAssignments(authToken, signal) : Promise.resolve([]),
         fetchCustodianAssignments(authToken, signal),
         fetchTempCustodyAuths(authToken, signal),
         fetchAdminUsers(authToken, signal),
@@ -519,8 +501,6 @@ export function CampusPolicyPage() {
       ]);
       setReports(reps);
       setAppeals(apps.items);
-      setCampuses(camps);
-      setAdminAssigns(aas);
       setCustodians(custs);
       setTempAuths(tas);
       setUsers(us);
@@ -533,7 +513,7 @@ export function CampusPolicyPage() {
       if (err instanceof DOMException && err.name === "AbortError") return;
       setError(err instanceof Error ? err.message : t("state.error"));
     }
-  }, [role, t]);
+  }, [t]);
 
   useEffect(() => {
     if (!token) return;
@@ -559,15 +539,12 @@ export function CampusPolicyPage() {
     { id: "custodians", label: `Custodians & Auth (${custodians.length + tempAuths.length})` },
     { id: "users", label: `Users & Discipline (${users.length})` },
     { id: "legal", label: `Legal Holds & Audit (${holds.length})` },
-    ...(role === "super_admin" || campuses.length > 0
-      ? [{ id: "campuses" as const, label: `Campuses & Admins (${campuses.length})` }]
-      : []),
   ];
 
   return (
     <div className="space-y-6">
       <PageHero
-        badge={role === "super_admin" ? t("admin.superAdminScope") : t("admin.campusScoped")}
+        badge={t("admin.campusScoped")}
         title={t("admin.policiesTitle")}
         subtitle={t("admin.policiesSubtitle")}
       />
@@ -1082,133 +1059,6 @@ export function CampusPolicyPage() {
         </div>
       )}
 
-      {token && activeTab === "campuses" && (
-        <div className="space-y-6">
-          <Card className="space-y-4">
-            <h2 className="text-base font-bold text-slate-900">
-              Super Admin — Campus Management ({campuses.length})
-            </h2>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void createCampus(token, {
-                  code: newCampusCode,
-                  name: newCampusName,
-                  city: newCampusCity,
-                })
-                  .then(() => {
-                    setNewCampusCode("");
-                    setNewCampusName("");
-                    setNewCampusCity("");
-                    return loadAll(token);
-                  })
-                  .catch((err: unknown) => setError(err instanceof Error ? err.message : "Failed"));
-              }}
-              className="grid gap-2 md:grid-cols-4"
-            >
-              <Input
-                type="text"
-                placeholder="Code (e.g. RW)"
-                value={newCampusCode}
-                onChange={(e) => setNewCampusCode(e.target.value)}
-                required
-              />
-              <Input
-                type="text"
-                placeholder="Campus Name"
-                value={newCampusName}
-                onChange={(e) => setNewCampusName(e.target.value)}
-                required
-              />
-              <Input
-                type="text"
-                placeholder="City"
-                value={newCampusCity}
-                onChange={(e) => setNewCampusCity(e.target.value)}
-                required
-              />
-              <Button type="submit">Create Campus</Button>
-            </form>
-
-            <DataTable
-              headers={["Code", "Campus Name", "City", "Campus UUID", "Action"]}
-              rows={campuses.map((c) => [
-                <span key="c" className="font-semibold text-slate-900">{c.code}</span>,
-                c.name,
-                c.city,
-                <span key="id" className="font-mono text-[11px]">{c.id}</span>,
-                <Button
-                  key="t"
-                  variant="secondary"
-                  onClick={() => void toggleCampusActive(token, c.id, !c.is_active).then(() => loadAll(token))}
-                >
-                  {c.is_active ? "Deactivate" : "Activate"}
-                </Button>,
-              ])}
-              emptyMessage={t("state.empty")}
-            />
-          </Card>
-
-          <Card className="space-y-4">
-            <h2 className="text-base font-bold text-slate-900">
-              Super Admin — Admin Assignments ({adminAssigns.length})
-            </h2>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void grantAdminAssignment(token, {
-                  admin_user_id: assignAdminUserId.trim(),
-                  campus_id: assignCampusId.trim(),
-                })
-                  .then(() => {
-                    setAssignAdminUserId("");
-                    setAssignCampusId("");
-                    return loadAll(token);
-                  })
-                  .catch((err: unknown) => setError(err instanceof Error ? err.message : "Failed"));
-              }}
-              className="grid gap-2 md:grid-cols-3"
-            >
-              <Input
-                type="text"
-                placeholder="Admin User UUID"
-                value={assignAdminUserId}
-                onChange={(e) => setAssignAdminUserId(e.target.value)}
-                required
-              />
-              <Input
-                type="text"
-                placeholder="Campus UUID"
-                value={assignCampusId}
-                onChange={(e) => setAssignCampusId(e.target.value)}
-                required
-              />
-              <Button type="submit">Assign Campus Admin</Button>
-            </form>
-
-            <DataTable
-              headers={["Admin User UUID", "Campus UUID", "Status", "Action"]}
-              rows={adminAssigns.map((a) => [
-                <span key="u" className="font-mono text-[11px]">{a.admin_user_id}</span>,
-                <span key="c" className="font-mono text-[11px]">{a.campus_id}</span>,
-                <StatusBadge key="s" label={a.status} tone={a.status === "active" ? "emerald" : "slate"} />,
-                a.status === "active" ? (
-                  <Button
-                    key="rev"
-                    variant="danger"
-                    onClick={() => void revokeAdminAssignment(token, a.id).then(() => loadAll(token))}
-                  >
-                    Revoke
-                  </Button>
-                ) : (
-                  "—"
-                ),
-              ])}
-              emptyMessage={t("state.empty")}
-            />
-          </Card>
-        </div>
-      )}
     </div>
   );
 }
