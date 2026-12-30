@@ -108,11 +108,20 @@ export function VerificationQueuePage() {
   };
 
   return (
-    <Card className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold">Institutional Eligibility Review</h1>
-        <div className="flex items-center gap-2">
-          <StatusBadge label="Manual Admin Review" tone="indigo" />
+    <div className="space-y-6">
+      <section className="bg-hero-mesh rounded-3xl p-6 text-white shadow-xl shadow-navy-900/15 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span className="inline-flex items-center rounded-full border border-blue-400/30 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-blue-100">
+              Manual Admin Review
+            </span>
+            <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-white">
+              Institutional Eligibility Review
+            </h1>
+            <p className="mt-1 text-sm text-blue-100/90">
+              Separate from item ownership verification. Unlimited reapplications receive fresh review.
+            </p>
+          </div>
           {token && (
             <button
               type="button"
@@ -121,17 +130,14 @@ export function VerificationQueuePage() {
                 setToken(null);
                 setApps([]);
               }}
-              className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              className="rounded-xl border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20"
             >
               Sign Out
             </button>
           )}
         </div>
-      </div>
-      <p className="text-sm text-slate-600">
-        Separate from item ownership verification. Unlimited reapplications receive fresh review;
-        applicants receive decision notifications only.
-      </p>
+      </section>
+      <Card className="space-y-4">
 
       {error && (
         <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-700">
@@ -216,6 +222,7 @@ export function VerificationQueuePage() {
         </div>
       )}
     </Card>
+    </div>
   );
 }
 
@@ -253,15 +260,19 @@ export function ClaimsReviewPage() {
   };
 
   return (
-    <Card className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">Claims, Ownership Decisions &amp; Appeals</h1>
-        <StatusBadge label="Admin Final Authority" tone="amber" />
-      </div>
-      <p className="text-sm text-slate-600">
-        Supports competing claims comparison, scoped Custodian physical verification requests, and
-        independent ownership appeals (no fixed deadline).
-      </p>
+    <div className="space-y-6">
+      <section className="bg-hero-mesh rounded-3xl p-6 text-white shadow-xl shadow-navy-900/15 sm:p-8">
+        <span className="inline-flex items-center rounded-full border border-amber-300/40 bg-amber-500/20 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-amber-100">
+          Admin Final Authority
+        </span>
+        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-white">
+          Claims, Ownership Decisions &amp; Appeals
+        </h1>
+        <p className="mt-1 text-sm text-blue-100/90">
+          Compare competing claims, verify private evidence, and enforce independent appeal review.
+        </p>
+      </section>
+      <Card className="space-y-4">
       {error && (
         <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-700">
           {error}
@@ -319,6 +330,7 @@ export function ClaimsReviewPage() {
         </div>
       )}
     </Card>
+    </div>
   );
 }
 

@@ -72,21 +72,30 @@ export function ClaimsPage() {
 
   return (
     <div className="space-y-6">
-      <Card>
+      <section className="bg-hero-mesh rounded-3xl p-6 text-white shadow-xl shadow-navy-900/15 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">{t("nav.claims")}</h1>
-            <p className="mt-1 text-sm text-slate-600">{t("rule.matchAdvisory")}</p>
+            <span className="inline-flex items-center rounded-full border border-blue-400/30 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-blue-100">
+              Ownership Verification &amp; Handovers
+            </span>
+            <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+              {t("nav.claims")}
+            </h1>
+            <p className="mt-1 text-sm text-blue-100/90">{t("rule.matchAdvisory")}</p>
           </div>
-          <Button variant="secondary" onClick={() => setDialogOpen(true)}>
+          <Button
+            variant="secondary"
+            onClick={() => setDialogOpen(true)}
+            className="border-white/20 bg-white/10 text-white hover:bg-white/20"
+          >
             View Verification Policy
           </Button>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
-          <StatusBadge label="Direct Handover (Pathway A)" tone="slate" />
-          <StatusBadge label="Custodian Handover (Pathway B)" tone="indigo" />
+          <StatusBadge label="Direct Handover (Pathway A)" tone="indigo" />
+          <StatusBadge label="Custodian Handover (Pathway B)" tone="emerald" />
         </div>
-      </Card>
+      </section>
 
       {!accessToken || !user ? (
         <Card className="space-y-3 text-center">

@@ -111,122 +111,157 @@ export function ReportPage() {
   }
 
   return (
-    <Card className="mx-auto max-w-2xl space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">{t("nav.report")}</h1>
-        <p className="mt-1 text-sm text-slate-600">{t("rule.publicRedaction")}</p>
-      </div>
+    <div className="mx-auto max-w-3xl space-y-6">
+      <section className="bg-hero-mesh rounded-3xl p-6 text-white shadow-xl shadow-navy-900/15 sm:p-8">
+        <span className="inline-flex items-center rounded-full border border-blue-400/30 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-blue-100">
+          {t("app.institution")}
+        </span>
+        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+          {t("nav.report")}
+        </h1>
+        <p className="mt-1.5 text-sm text-blue-100/90">{t("rule.publicRedaction")}</p>
+      </section>
 
-      {error && <ErrorState message={error} />}
-      {createdId && (
-        <SuccessState message={`Report submitted successfully (ID: ${createdId}). Public listing excludes private features.`} />
-      )}
+      <Card className="space-y-5">
+        {error && <ErrorState message={error} />}
+        {createdId && (
+          <SuccessState
+            message={`Report submitted successfully (ID: ${createdId}). Public listing excludes private features.`}
+          />
+        )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Select
-            id="report-type"
-            label="Report Type"
-            value={reportType}
-            onChange={(e) => setReportType(e.target.value as "lost" | "found")}
-          >
-            <option value="lost">Lost Item</option>
-            <option value="found">Found Item</option>
-          </Select>
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div>
+            <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Report Type
+            </span>
+            <div className="grid grid-cols-2 gap-3">
+              {(["lost", "found"] as const).map((typ) => (
+                <button
+                  key={typ}
+                  type="button"
+                  onClick={() => setReportType(typ)}
+                  className={`rounded-xl border px-4 py-3 text-left text-sm font-semibold transition-all ${
+                    reportType === typ
+                      ? "border-electric-600 bg-blue-50/70 text-navy-900 ring-2 ring-electric-600/20"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  {typ === "lost" ? "Lost Item — I lost something" : "Found Item — I found something"}
+                </button>
+              ))}
+            </div>
+          </div>
 
-          <Select
-            id="report-campus"
-            label="Campus"
-            value={campusId}
-            onChange={(e) => setCampusId(e.target.value)}
-            required
-          >
-            {campuses.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </Select>
-        </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Select
+              id="report-campus"
+              label="Campus"
+              value={campusId}
+              onChange={(e) => setCampusId(e.target.value)}
+              required
+            >
+              {campuses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Select
-            id="report-category"
-            label="Category"
-            value={categoryId}
-            onChange={(e) => setCategoryId(e.target.value)}
-            required
-          >
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {categoryLabel(c)}
-              </option>
-            ))}
-          </Select>
+            <Select
+              id="report-category"
+              label="Category"
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+              required
+            >
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {categoryLabel(c)}
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Input
+              id="report-title"
+              label="Item Title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="General title (no serial numbers or PII)"
+              minLength={3}
+              required
+            />
+
+            <Input
+              id="report-date"
+              label="Date & Time"
+              type="datetime-local"
+              value={eventDate}
+              onChange={(e) => setEventDate(e.target.value)}
+              required
+            />
+          </div>
 
           <Input
-            id="report-date"
-            label="Date & Time"
-            type="datetime-local"
-            value={eventDate}
-            onChange={(e) => setEventDate(e.target.value)}
+            id="report-location"
+            label="Approximate Campus Location"
+            value={approximateLocation}
+            onChange={(e) => setApproximateLocation(e.target.value)}
+            placeholder="e.g. Main Library Ground Floor"
+            minLength={2}
             required
           />
-        </div>
 
-        <Input
-          id="report-title"
-          label="Item Title"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="General title (no serial numbers or PII)"
-          minLength={3}
-          required
-        />
+          <Textarea
+            id="report-description"
+            label="Public Description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="General appearance without serial numbers or personal identifiers."
+            minLength={10}
+            rows={3}
+            required
+          />
 
-        <Input
-          id="report-location"
-          label="Approximate Campus Location"
-          value={approximateLocation}
-          onChange={(e) => setApproximateLocation(e.target.value)}
-          placeholder="e.g. Main Library Ground Floor"
-          minLength={2}
-          required
-        />
+          <div className="rounded-2xl border border-amber-200/80 bg-amber-50/50 p-4">
+            <Textarea
+              id="report-private-features"
+              label="Private Distinguishing Features (Hidden from Public)"
+              hint="Used for smart matching and Admin ownership verification only."
+              value={distinguishingFeatures}
+              onChange={(e) => setDistinguishingFeatures(e.target.value)}
+              rows={3}
+            />
+          </div>
 
-        <Textarea
-          id="report-description"
-          label="Public Description"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="General appearance without serial numbers or personal identifiers."
-          minLength={10}
-          rows={3}
-          required
-        />
+          <div className="space-y-3">
+            <Input
+              id="report-photo-url"
+              label="Public Photo URL (Optional — Cloudinary / Validated JPEG, PNG, WebP)"
+              type="url"
+              value={photoUrl}
+              onChange={(e) => setPhotoUrl(e.target.value)}
+              placeholder="https://res.cloudinary.com/..."
+            />
+            {photoUrl.trim() && (
+              <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                <img
+                  src={photoUrl.trim()}
+                  alt="Upload preview"
+                  className="h-16 w-16 rounded-lg border border-slate-200 object-cover"
+                />
+                <span className="text-xs text-slate-600">Photo preview attached to public listing</span>
+              </div>
+            )}
+          </div>
 
-        <Textarea
-          id="report-private-features"
-          label="Private Distinguishing Features (Hidden from Public)"
-          hint="Used for matching and Admin ownership verification only."
-          value={distinguishingFeatures}
-          onChange={(e) => setDistinguishingFeatures(e.target.value)}
-          rows={3}
-        />
-
-        <Input
-          id="report-photo-url"
-          label="Public Photo URL (Optional — Cloudinary / Validated JPEG, PNG, WebP)"
-          type="url"
-          value={photoUrl}
-          onChange={(e) => setPhotoUrl(e.target.value)}
-          placeholder="https://res.cloudinary.com/..."
-        />
-
-        <Button type="submit" disabled={submitting || !campusId || !categoryId}>
-          {submitting ? "Submitting..." : t("action.submit")}
-        </Button>
-      </form>
-    </Card>
+          <Button type="submit" disabled={submitting || !campusId || !categoryId} className="w-full sm:w-auto">
+            {submitting ? "Submitting..." : t("action.submit")}
+          </Button>
+        </form>
+      </Card>
+    </div>
   );
 }

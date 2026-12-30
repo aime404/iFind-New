@@ -163,20 +163,32 @@ export function AccountPage() {
   if (accessToken && user) {
     return (
       <div className="space-y-6">
-        <Card className="space-y-4">
+        <section className="bg-hero-mesh rounded-3xl p-6 text-white shadow-xl shadow-navy-900/15 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h1 className="text-xl font-bold text-slate-900">{user.full_name}</h1>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <StatusBadge label={`Role: ${user.role}`} tone="indigo" />
-                <StatusBadge label={`Status: ${user.account_status}`} tone="emerald" />
+              <span className="inline-flex items-center rounded-full border border-blue-400/30 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-blue-100">
+                {user.role.toUpperCase()} · {t("app.institution")}
+              </span>
+              <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                {user.full_name}
+              </h1>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <StatusBadge label={`Account: ${user.account_status}`} tone="emerald" />
                 <StatusBadge label={`Eligibility: ${user.eligibility_status}`} tone="amber" />
               </div>
             </div>
-            <Button variant="secondary" onClick={() => void signOut()}>
+            <Button
+              variant="secondary"
+              onClick={() => void signOut()}
+              className="border-white/20 bg-white/10 text-white hover:bg-white/20"
+            >
               Sign Out
             </Button>
           </div>
+        </section>
+
+        <Card className="space-y-4">
+          <h2 className="text-lg font-bold text-slate-900">Profile Settings</h2>
 
           {profileLoading && <LoadingState message={t("state.loading")} />}
           {profileError && <ErrorState message={profileError} />}

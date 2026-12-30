@@ -81,13 +81,15 @@ export function DashboardScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.container}>
-      <MobileCard>
-        <MobileStatusBadge label={t("app.institution")} />
-        <Text style={styles.heading}>{t("nav.dashboard")}</Text>
-        <Text style={styles.body}>
+      <View style={styles.heroCard}>
+        <View style={styles.heroBadge}>
+          <Text style={styles.heroBadgeText}>{t("app.institution")}</Text>
+        </View>
+        <Text style={styles.heroHeading}>{t("nav.dashboard")}</Text>
+        <Text style={styles.heroBody}>
           {profile ? `Signed in as ${profile.full_name} (${profile.eligibility_status})` : t("rule.noSms")}
         </Text>
-      </MobileCard>
+      </View>
 
       {!accessToken ? (
         <MobileCard>
@@ -754,6 +756,22 @@ export function ProfileScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface.soft },
   container: { padding: spacing.base },
+  heroCard: {
+    backgroundColor: colors.navy[900],
+    borderRadius: radii.lg,
+    padding: spacing.base,
+    marginBottom: spacing.md,
+  },
+  heroBadge: {
+    alignSelf: "flex-start",
+    backgroundColor: "rgba(59, 130, 246, 0.25)",
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  heroBadgeText: { color: "#dbeafe", fontSize: 11, fontWeight: "700" },
+  heroHeading: { fontSize: 22, fontWeight: "800", color: colors.text.inverse, marginTop: spacing.sm },
+  heroBody: { fontSize: 13, color: "#bfdbfe", marginTop: spacing.xs },
   heading: { fontSize: 20, fontWeight: "700", color: colors.text.primary, marginTop: spacing.sm },
   subheading: { fontSize: 15, fontWeight: "600", color: colors.text.primary },
   body: { fontSize: 14, color: colors.text.muted, marginTop: spacing.xs },
