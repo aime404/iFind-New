@@ -24,8 +24,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
           end={item.to === "/"}
           onClick={() => setDrawerOpen(false)}
           className={({ isActive }) =>
-            `block rounded-lg px-3 py-2 font-medium transition ${
-              isActive ? "bg-electric-600 text-white" : "text-slate-300 hover:bg-navy-800 hover:text-white"
+            `flex items-center rounded-xl px-3.5 py-2.5 font-medium transition-all ${
+              isActive
+                ? "bg-gradient-to-r from-electric-600 to-blue-600 text-white shadow-md shadow-electric-600/25"
+                : "text-slate-300 hover:bg-white/5 hover:text-white"
             }`
           }
         >
@@ -36,12 +38,22 @@ export function AdminShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="flex min-h-screen bg-surface-soft text-slate-900">
-      <aside className="hidden w-64 flex-col border-r border-navy-800 bg-navy-900 p-6 text-white md:flex">
-        <div className="text-lg font-bold tracking-tight">
-          {t("app.brand")} <span className="text-xs font-semibold uppercase text-blue-300">Admin</span>
+    <div className="flex min-h-screen bg-[#F4F7FB] text-slate-900">
+      <aside className="hidden w-68 flex-col border-r border-white/10 bg-navy-900 p-6 text-white shadow-xl md:flex">
+        <div className="flex items-center gap-3">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-electric-500 to-blue-700 text-sm font-extrabold text-white shadow-md shadow-electric-600/30 ring-1 ring-white/20">
+            iF
+          </span>
+          <div>
+            <div className="text-base font-extrabold tracking-tight text-white">
+              {t("app.brand")} <span className="text-xs font-semibold uppercase text-blue-300">Admin</span>
+            </div>
+            <div className="text-[10px] font-medium uppercase tracking-wider text-blue-200/80">
+              Governance Console
+            </div>
+          </div>
         </div>
-        <div className="mt-2 rounded-md bg-navy-800 px-2.5 py-1 text-xs text-blue-200">
+        <div className="mt-4 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-blue-100">
           Scope: {t("app.institution")}
         </div>
         {navList}

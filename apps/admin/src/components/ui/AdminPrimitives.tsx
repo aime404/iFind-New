@@ -12,7 +12,9 @@ const TONE_CLASSES: Record<Tone, string> = {
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-xl border border-slate-200 bg-white p-6 shadow-sm ${className}`}>
+    <section
+      className={`rounded-2xl border border-slate-200/80 bg-white/95 p-6 shadow-sm transition-shadow duration-200 ${className}`}
+    >
       {children}
     </section>
   );
@@ -20,7 +22,9 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
 
 export function StatusBadge({ label, tone = "slate" }: { label: string; tone?: Tone }) {
   return (
-    <span className={`inline-flex whitespace-nowrap items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${TONE_CLASSES[tone]}`}>
+    <span
+      className={`inline-flex whitespace-nowrap items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${TONE_CLASSES[tone]}`}
+    >
       {label}
     </span>
   );
@@ -38,12 +42,12 @@ export function Button({
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
   const base =
     variant === "primary"
-      ? "bg-electric-600 text-white hover:bg-electric-700"
+      ? "bg-gradient-to-r from-electric-600 to-blue-600 text-white hover:from-electric-700 hover:to-blue-700 shadow-sm shadow-electric-600/20"
       : "border border-slate-300 bg-white text-slate-900 hover:bg-slate-50";
   return (
     <button
       type={type}
-      className={`inline-flex min-h-[38px] items-center justify-center rounded-lg px-4 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-600 disabled:opacity-50 ${base} ${className}`}
+      className={`inline-flex min-h-[40px] items-center justify-center rounded-xl px-4 py-2 text-xs font-semibold transition-all active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-600 disabled:opacity-50 ${base} ${className}`}
       {...props}
     >
       {children}

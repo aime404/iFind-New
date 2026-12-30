@@ -109,56 +109,59 @@ export function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">{t("nav.dashboard")}</h1>
-          <p className="text-sm text-slate-500">
-            {overview
-              ? "Super Admin Institution-Wide Operational Oversight"
-              : "Campus-Scoped Administrative Operations"}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <StatusBadge
-            label={role === "super_admin" || overview ? "Role: Super Admin" : "Role: Campus Admin"}
-            tone="indigo"
-          />
-          {token && (
-            <button
-              type="button"
-              onClick={() => {
-                window.localStorage.removeItem(ADMIN_TOKEN_KEY);
-                window.localStorage.removeItem(ADMIN_ROLE_KEY);
-                setToken(null);
-                setRole(null);
-                setMetrics(null);
-                setOverview(null);
-                setReports([]);
-              }}
-              className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-            >
-              Sign Out
-            </button>
-          )}
-        </div>
-      </div>
-
-      <Card>
-        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-          Backend &amp; Neon Database Readiness
-        </h2>
-        {loading && <p className="mt-2 text-sm text-slate-500">{t("state.loading")}</p>}
-        {!loading && error && <p className="mt-2 text-sm font-medium text-red-600">{error}</p>}
-        {!loading && status && (
-          <div className="mt-3 flex flex-wrap gap-3">
-            <StatusBadge label={`API: ${status.health.status}`} tone="emerald" />
-            <StatusBadge
-              label={`DB: ${status.readiness.status} (${status.readiness.database})`}
-              tone={status.readiness.status === "ready" ? "emerald" : "amber"}
-            />
+      <section className="bg-hero-mesh rounded-3xl p-6 text-white shadow-xl shadow-navy-900/15 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-blue-100">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              {role === "super_admin" || overview ? "Super Admin · Institution-Wide" : "Campus Admin · Scoped"}
+            </div>
+            <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+              {t("nav.dashboard")}
+            </h1>
+            <p className="text-sm text-blue-100/90">
+              {overview
+                ? "Institution-wide operational oversight, campus governance, and audit compliance."
+                : "Real-time campus lost-and-found operations, custody tracking, and review queues."}
+            </p>
           </div>
-        )}
-      </Card>
+          <div className="flex flex-wrap items-center gap-2">
+            {status && (
+              <span className="rounded-full border border-emerald-400/30 bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-200">
+                API {status.health.status} · DB {status.readiness.database}
+              </span>
+            )}
+            {token && (
+              <button
+                type="button"
+                onClick={() => {
+                  window.localStorage.removeItem(ADMIN_TOKEN_KEY);
+                  window.localStorage.removeItem(ADMIN_ROLE_KEY);
+                  setToken(null);
+                  setRole(null);
+                  setMetrics(null);
+                  setOverview(null);
+                  setReports([]);
+                }}
+                className="rounded-xl border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20"
+              >
+                Sign Out
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {loading && (
+        <Card>
+          <p className="text-sm text-slate-500">{t("state.loading")}</p>
+        </Card>
+      )}
+      {!loading && error && (
+        <Card className="border-rose-200 bg-rose-50">
+          <p className="text-sm font-medium text-rose-700">{error}</p>
+        </Card>
+      )}
 
       {!token ? (
         <Card>
