@@ -3,7 +3,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -22,6 +22,9 @@ from app.modules.audit import AuditService
 from app.modules.campus_admin.schemas import (
     AdminAssignmentOut,
     AdminAssignmentRequest,
+    AdminHandoverOut,
+    AdminReportOut,
+    AdminUserSummaryOut,
     AuditLogOut,
     CreateCampusRequest,
     CustodianAssignmentOut,
@@ -37,6 +40,7 @@ from app.modules.campus_admin.schemas import (
     ReleaseLegalHoldRequest,
     RevokeRequest,
     SubmitDisciplinaryAppealRequest,
+    SuperAdminOverviewOut,
     TempCustodyAuthOut,
     TempCustodyAuthRequest,
     UpdateCampusRequest,
@@ -53,6 +57,62 @@ def get_dashboard_metrics(
     db: Annotated[Session, Depends(get_db_session)],
 ) -> DashboardMetricsOut:
     return CampusAdminService.get_dashboard_metrics(db, scope=scope)
+
+
+@campus_admin_router.get("/super-admin/overview", response_model=SuperAdminOverviewOut)
+def get_super_admin_overview(
+    scope: Annotated[CampusScopeContext, Depends(get_actor_campus_scope)],
+    db: Annotated[Session, Depends(get_db_session)],
+) -> SuperAdminOverviewOut:
+    return CampusAdminService.get_super_admin_overview(db, scope=scope)
+
+
+@campus_admin_router.get("/admin/reports", response_model=list[AdminReportOut])
+def list_admin_reports(
+    scope: Annotated[CampusScopeContext, Depends(get_actor_campus_scope)],
+    db: Annotated[Session, Depends(get_db_session)],
+    campus_id: Annotated[uuid.UUID | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> list[AdminReportOut]:
+    return CampusAdminService.list_admin_reports(db, scope=scope, campus_id=campus_id, limit=limit)
+
+
+@campus_admin_router.get("/admin/handovers", response_model=list[AdminHandoverOut])
+def list_admin_handovers(
+    scope: Annotated[CampusScopeContext, Depends(get_actor_campus_scope)],
+    db: Annotated[Session, Depends(get_db_session)],
+    campus_id: Annotated[uuid.UUID | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> list[AdminHandoverOut]:
+    return CampusAdminService.list_admin_handovers(db, scope=scope, campus_id=campus_id, limit=limit)
+
+
+@campus_admin_router.get("/admin/users", response_model=list[AdminUserSummaryOut])
+def list_admin_users(
+    scope: Annotated[CampusScopeContext, Depends(get_actor_campus_scope)],
+    db: Annotated[Session, Depends(get_db_session)],
+    campus_id: Annotated[uuid.UUID | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> list[AdminUserSummaryOut]:
+    return CampusAdminService.list_admin_users(db, scope=scope, campus_id=campus_id, limit=limit)
+
+
+@campus_admin_router.get("/admin/disciplinary-actions", response_model=list[DisciplinaryActionOut])
+def list_disciplinary_actions(
+    scope: Annotated[CampusScopeContext, Depends(get_actor_campus_scope)],
+    db: Annotated[Session, Depends(get_db_session)],
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> list[DisciplinaryActionOut]:
+    return CampusAdminService.list_disciplinary_actions(db, scope=scope, limit=limit)
+
+
+@campus_admin_router.get("/admin/disciplinary-appeals", response_model=list[DisciplinaryAppealOut])
+def list_disciplinary_appeals(
+    scope: Annotated[CampusScopeContext, Depends(get_actor_campus_scope)],
+    db: Annotated[Session, Depends(get_db_session)],
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> list[DisciplinaryAppealOut]:
+    return CampusAdminService.list_disciplinary_appeals(db, scope=scope, limit=limit)
 
 
 @campus_admin_router.get("/super-admin/campuses")

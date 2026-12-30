@@ -28,6 +28,10 @@ from app.modules.audit import AuditService
 from app.modules.campus_admin.schemas import (
     AdminAssignmentOut,
     AdminAssignmentRequest,
+    AdminHandoverOut,
+    AdminReportOut,
+    AdminUserSummaryOut,
+    CampusMetricsRowOut,
     CreateCampusRequest,
     CustodianAssignmentOut,
     CustodianAssignmentRequest,
@@ -42,6 +46,7 @@ from app.modules.campus_admin.schemas import (
     ReleaseLegalHoldRequest,
     RevokeRequest,
     SubmitDisciplinaryAppealRequest,
+    SuperAdminOverviewOut,
     TempCustodyAuthOut,
     TempCustodyAuthRequest,
     UpdateCampusRequest,
@@ -745,3 +750,192 @@ class CampusAdminService:
             released_at=hold.released_at,
             release_reason=hold.release_reason,
         )
+
+    @staticmethod
+    def list_admin_reports(
+        db: Session, *, scope: CampusScopeContext, campus_id: uuid.UUID | None = None, limit: int = 50
+    ) -> list[AdminReportOut]:
+        _require_admin(scope)
+        stmt = _campus_filter(select(Report), Report, scope)
+        if campus_id is not None:
+            scope.assert_campus_access(campus_id)
+            stmt = stmt.where(Report.campus_id == campus_id)
+        rows = db.execute(stmt.order_by(Report.created_at.desc()).limit(limit)).scalars().all()
+        return [
+            AdminReportOut(
+                id=r.id,
+                campus_id=r.campus_id,
+                report_type=r.report_type,
+                title=r.title,
+                approximate_location=r.approximate_location,
+                listing_status=r.listing_status,
+                is_frozen_by_suspension=r.is_frozen_by_suspension,
+                created_at=r.created_at,
+            )
+            for r in rows
+        ]
+
+    @staticmethod
+    def list_admin_handovers(
+        db: Session, *, scope: CampusScopeContext, campus_id: uuid.UUID | None = None, limit: int = 50
+    ) -> list[AdminHandoverOut]:
+        _require_admin(scope)
+        stmt = _campus_filter(select(Handover), Handover, scope)
+        if campus_id is not None:
+            scope.assert_campus_access(campus_id)
+            stmt = stmt.where(Handover.campus_id == campus_id)
+        rows = db.execute(stmt.order_by(Handover.id.desc()).limit(limit)).scalars().all()
+        return [
+            AdminHandoverOut(
+                id=h.id,
+                campus_id=h.campus_id,
+                report_id=h.report_id,
+                claim_id=h.claim_id,
+                pathway=h.pathway,
+                status=h.status,
+                expected_releaser_id=h.expected_releaser_id,
+                expected_recipient_id=h.expected_recipient_id,
+                receipt_number=h.receipt_number,
+                completed_at=h.completed_at,
+            )
+            for h in rows
+        ]
+
+    @staticmethod
+    def list_admin_users(
+        db: Session, *, scope: CampusScopeContext, campus_id: uuid.UUID | None = None, limit: int = 50
+    ) -> list[AdminUserSummaryOut]:
+        _require_admin(scope)
+        stmt = select(User).options(joinedload(User.role))
+        if not scope.institution_wide:
+            stmt = stmt.where(User.primary_campus_id.in_(scope.allowed_campus_ids))
+        if campus_id is not None:
+            scope.assert_campus_access(campus_id)
+            stmt = stmt.where(User.primary_campus_id == campus_id)
+        rows = db.execute(stmt.order_by(User.created_at.desc()).limit(limit)).scalars().all()
+        return [
+            AdminUserSummaryOut(
+                id=u.id,
+                full_name=u.full_name,
+                role=u.role.name,
+                primary_campus_id=u.primary_campus_id,
+                account_status=u.account_status,
+                eligibility_status=u.eligibility_status,
+                deactivation_effective_at=u.deactivation_effective_at,
+                created_at=u.created_at,
+            )
+            for u in rows
+        ]
+
+    @staticmethod
+    def list_disciplinary_actions(
+        db: Session, *, scope: CampusScopeContext, limit: int = 50
+    ) -> list[DisciplinaryActionOut]:
+        _require_admin(scope)
+        stmt = _campus_filter(select(DisciplinaryAction), DisciplinaryAction, scope)
+        rows = db.execute(stmt.order_by(DisciplinaryAction.starts_at.desc()).limit(limit)).scalars().all()
+        return [
+            DisciplinaryActionOut(
+                id=d.id,
+                campus_id=d.campus_id,
+                user_id=d.user_id,
+                issued_by=d.issued_by,
+                action_type=d.action_type,
+                status=d.status,
+                reason=d.reason,
+                starts_at=d.starts_at,
+                ends_at=d.ends_at,
+            )
+            for d in rows
+        ]
+
+    @staticmethod
+    def list_disciplinary_appeals(
+        db: Session, *, scope: CampusScopeContext, limit: int = 50
+    ) -> list[DisciplinaryAppealOut]:
+        _require_admin(scope)
+        stmt = select(DisciplinaryAppeal).join(
+            DisciplinaryAction, DisciplinaryAction.id == DisciplinaryAppeal.disciplinary_action_id
+        )
+        if not scope.institution_wide:
+            stmt = stmt.where(DisciplinaryAction.campus_id.in_(scope.allowed_campus_ids))
+        rows = db.execute(stmt.order_by(DisciplinaryAppeal.created_at.desc()).limit(limit)).scalars().all()
+        return [
+            DisciplinaryAppealOut(
+                id=a.id,
+                disciplinary_action_id=a.disciplinary_action_id,
+                appellant_id=a.appellant_id,
+                decision=a.decision,
+                reason=a.reason,
+                decision_notes=a.decision_notes,
+                created_at=a.created_at,
+                decided_at=a.decided_at,
+            )
+            for a in rows
+        ]
+
+    @staticmethod
+    def get_super_admin_overview(db: Session, *, scope: CampusScopeContext) -> SuperAdminOverviewOut:
+        _require_super_admin(scope)
+        totals = CampusAdminService.get_dashboard_metrics(db, scope=scope)
+        now = utc_now()
+        campuses = db.execute(select(Campus).order_by(Campus.name.asc())).scalars().all()
+        rows: list[CampusMetricsRowOut] = []
+        for c in campuses:
+            active_reports = int(
+                db.execute(
+                    select(func.count())
+                    .select_from(Report)
+                    .where(Report.campus_id == c.id, Report.listing_status == "active")
+                ).scalar_one()
+            )
+            open_claims = int(
+                db.execute(
+                    select(func.count())
+                    .select_from(Claim)
+                    .where(
+                        Claim.campus_id == c.id,
+                        Claim.status.in_(("submitted", "under_review", "disputed", "inconclusive_held")),
+                    )
+                ).scalar_one()
+            )
+            custody_inv = int(
+                db.execute(
+                    select(func.count())
+                    .select_from(CustodyRecord)
+                    .where(CustodyRecord.campus_id == c.id, CustodyRecord.custody_status == "in_custody")
+                ).scalar_one()
+            )
+            overdue_cust = int(
+                db.execute(
+                    select(func.count())
+                    .select_from(CustodyRecord)
+                    .where(
+                        CustodyRecord.campus_id == c.id,
+                        CustodyRecord.custody_status == "in_custody",
+                        CustodyRecord.retention_due_at.is_not(None),
+                        CustodyRecord.retention_due_at <= now,
+                    )
+                ).scalar_one()
+            )
+            active_admins = int(
+                db.execute(
+                    select(func.count())
+                    .select_from(AdminCampusAssignment)
+                    .where(AdminCampusAssignment.campus_id == c.id, AdminCampusAssignment.status == "active")
+                ).scalar_one()
+            )
+            rows.append(
+                CampusMetricsRowOut(
+                    campus_id=c.id,
+                    campus_code=c.code,
+                    campus_name=c.name,
+                    is_active=c.is_active,
+                    active_reports=active_reports,
+                    open_claims=open_claims,
+                    custody_inventory=custody_inv,
+                    overdue_custody_items=overdue_cust,
+                    active_admins=active_admins,
+                )
+            )
+        return SuperAdminOverviewOut(totals=totals, campuses=rows)

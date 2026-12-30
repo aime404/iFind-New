@@ -136,6 +136,28 @@ def _run_governance_lifecycle_assertions(
         assert "active_reports" in dash_res.json()
         assert "overdue_custody_items" in dash_res.json()
 
+        # Super Admin institution-wide overview (Campus Admin 403, Super Admin 200)
+        assert (
+            client.get(
+                "/api/v1/super-admin/overview", headers={"Authorization": f"Bearer {aa_token}"}
+            ).status_code
+            == 403
+        )
+        ov_res = client.get("/api/v1/super-admin/overview", headers={"Authorization": f"Bearer {sa_token}"})
+        assert ov_res.status_code == 200
+        assert "totals" in ov_res.json() and len(ov_res.json()["campuses"]) >= 1
+
+        # Admin operational list endpoints (Student 403, Admin 200)
+        for ep in (
+            "/api/v1/admin/reports",
+            "/api/v1/admin/handovers",
+            "/api/v1/admin/users",
+            "/api/v1/admin/disciplinary-actions",
+            "/api/v1/admin/disciplinary-appeals",
+        ):
+            assert client.get(ep, headers={"Authorization": f"Bearer {stu_token}"}).status_code == 403
+            assert client.get(ep, headers={"Authorization": f"Bearer {aa_token}"}).status_code == 200
+
         # 2. Super Admin campus CRUD (Campus Admin gets 403)
         assert (
             client.post(

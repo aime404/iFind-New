@@ -194,3 +194,55 @@ class AuditLogOut(BaseModel):
     entity_id: uuid.UUID | None
     metadata: dict[str, Any]
     created_at: datetime
+
+
+class AdminReportOut(BaseModel):
+    id: uuid.UUID
+    campus_id: uuid.UUID
+    report_type: str
+    title: str
+    approximate_location: str
+    listing_status: str
+    is_frozen_by_suspension: bool
+    created_at: datetime
+
+
+class AdminHandoverOut(BaseModel):
+    id: uuid.UUID
+    campus_id: uuid.UUID
+    report_id: uuid.UUID
+    claim_id: uuid.UUID
+    pathway: str
+    status: str
+    expected_releaser_id: uuid.UUID | None
+    expected_recipient_id: uuid.UUID | None
+    receipt_number: str | None
+    completed_at: datetime | None
+
+
+class AdminUserSummaryOut(BaseModel):
+    id: uuid.UUID
+    full_name: str
+    role: str
+    primary_campus_id: uuid.UUID | None
+    account_status: str
+    eligibility_status: str
+    deactivation_effective_at: datetime | None
+    created_at: datetime
+
+
+class CampusMetricsRowOut(BaseModel):
+    campus_id: uuid.UUID
+    campus_code: str
+    campus_name: str
+    is_active: bool
+    active_reports: int
+    open_claims: int
+    custody_inventory: int
+    overdue_custody_items: int
+    active_admins: int
+
+
+class SuperAdminOverviewOut(BaseModel):
+    totals: DashboardMetricsOut
+    campuses: list[CampusMetricsRowOut]

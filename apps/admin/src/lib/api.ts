@@ -385,3 +385,440 @@ export async function fetchAuditLogs(
   if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
   return data as AuditLogItem[];
 }
+
+export interface CampusMetricsRow {
+  campus_id: string;
+  campus_code: string;
+  campus_name: string;
+  is_active: boolean;
+  active_reports: number;
+  open_claims: number;
+  custody_inventory: number;
+  overdue_custody_items: number;
+  active_admins: number;
+}
+
+export interface SuperAdminOverview {
+  totals: AdminDashboardMetrics;
+  campuses: CampusMetricsRow[];
+}
+
+export async function fetchSuperAdminOverview(
+  accessToken: string,
+  signal?: AbortSignal
+): Promise<SuperAdminOverview | null> {
+  const res = await fetch(`${API_BASE_URL}/super-admin/overview`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal,
+  });
+  if (res.status === 403) return null;
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data as SuperAdminOverview;
+}
+
+export interface AdminReportItem {
+  id: string;
+  campus_id: string;
+  report_type: string;
+  title: string;
+  approximate_location: string;
+  listing_status: string;
+  is_frozen_by_suspension: boolean;
+  created_at: string;
+}
+
+export async function fetchAdminReports(
+  accessToken: string,
+  signal?: AbortSignal
+): Promise<AdminReportItem[]> {
+  const res = await fetch(`${API_BASE_URL}/admin/reports?limit=25`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data as AdminReportItem[];
+}
+
+export interface AdminHandoverItem {
+  id: string;
+  campus_id: string;
+  report_id: string;
+  claim_id: string;
+  pathway: string;
+  status: string;
+  expected_releaser_id: string | null;
+  expected_recipient_id: string | null;
+  receipt_number: string | null;
+  completed_at: string | null;
+}
+
+export async function fetchAdminHandovers(
+  accessToken: string,
+  signal?: AbortSignal
+): Promise<AdminHandoverItem[]> {
+  const res = await fetch(`${API_BASE_URL}/admin/handovers?limit=25`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data as AdminHandoverItem[];
+}
+
+export async function confirmAdminHandoverRelease(
+  accessToken: string,
+  handoverId: string
+): Promise<unknown> {
+  const res = await fetch(`${API_BASE_URL}/handovers/${handoverId}/confirm-release`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data;
+}
+
+export async function registerCustodyIntake(
+  accessToken: string,
+  payload: {
+    report_id: string;
+    exchange_point_id: string;
+    storage_location: string;
+    intake_condition: string;
+  }
+): Promise<CustodyRecordItem> {
+  const res = await fetch(`${API_BASE_URL}/custody/intake`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ ...payload, physical_receiver_mode: "self" }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data as CustodyRecordItem;
+}
+
+export async function createCampus(
+  accessToken: string,
+  payload: { code: string; name: string; city: string }
+): Promise<GovernanceCampus> {
+  const res = await fetch(`${API_BASE_URL}/super-admin/campuses`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data as GovernanceCampus;
+}
+
+export interface AdminAssignmentItem {
+  id: string;
+  admin_user_id: string;
+  campus_id: string;
+  status: string;
+  granted_at: string;
+  revoked_at: string | null;
+  notes: string | null;
+}
+
+export async function fetchAdminAssignments(
+  accessToken: string,
+  signal?: AbortSignal
+): Promise<AdminAssignmentItem[]> {
+  const res = await fetch(`${API_BASE_URL}/super-admin/admin-assignments`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal,
+  });
+  if (res.status === 403) return [];
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data as AdminAssignmentItem[];
+}
+
+export async function grantAdminAssignment(
+  accessToken: string,
+  payload: { admin_user_id: string; campus_id: string; notes?: string }
+): Promise<AdminAssignmentItem> {
+  const res = await fetch(`${API_BASE_URL}/super-admin/admin-assignments`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data as AdminAssignmentItem;
+}
+
+export async function revokeAdminAssignment(
+  accessToken: string,
+  assignmentId: string
+): Promise<AdminAssignmentItem> {
+  const res = await fetch(`${API_BASE_URL}/super-admin/admin-assignments/${assignmentId}/revoke`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data as AdminAssignmentItem;
+}
+
+export interface CustodianAssignmentItem {
+  id: string;
+  user_id: string;
+  campus_id: string;
+  exchange_point_id: string | null;
+  status: string;
+  granted_at: string;
+  revoked_at: string | null;
+}
+
+export async function fetchCustodianAssignments(
+  accessToken: string,
+  signal?: AbortSignal
+): Promise<CustodianAssignmentItem[]> {
+  const res = await fetch(`${API_BASE_URL}/admin/custodian-assignments`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data as CustodianAssignmentItem[];
+}
+
+export async function grantCustodianAssignment(
+  accessToken: string,
+  payload: { user_id: string; campus_id: string; exchange_point_id?: string }
+): Promise<CustodianAssignmentItem> {
+  const res = await fetch(`${API_BASE_URL}/admin/custodian-assignments`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data as CustodianAssignmentItem;
+}
+
+export async function revokeCustodianAssignment(
+  accessToken: string,
+  assignmentId: string,
+  reason: string
+): Promise<CustodianAssignmentItem> {
+  const res = await fetch(`${API_BASE_URL}/admin/custodian-assignments/${assignmentId}/revoke`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ reason }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data as CustodianAssignmentItem;
+}
+
+export interface TempCustodyAuthItem {
+  id: string;
+  staff_user_id: string;
+  campus_id: string;
+  exchange_point_id: string | null;
+  effective_start_at: string;
+  expires_at: string;
+  status: string;
+  grant_reason: string;
+}
+
+export async function fetchTempCustodyAuths(
+  accessToken: string,
+  signal?: AbortSignal
+): Promise<TempCustodyAuthItem[]> {
+  const res = await fetch(`${API_BASE_URL}/admin/temporary-custody-authorizations`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data as TempCustodyAuthItem[];
+}
+
+export async function grantTempCustodyAuth(
+  accessToken: string,
+  payload: {
+    staff_user_id: string;
+    campus_id: string;
+    effective_start_at: string;
+    expires_at: string;
+    grant_reason: string;
+  }
+): Promise<TempCustodyAuthItem> {
+  const res = await fetch(`${API_BASE_URL}/admin/temporary-custody-authorizations`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data as TempCustodyAuthItem;
+}
+
+export async function revokeTempCustodyAuth(
+  accessToken: string,
+  authId: string,
+  reason: string
+): Promise<TempCustodyAuthItem> {
+  const res = await fetch(`${API_BASE_URL}/admin/temporary-custody-authorizations/${authId}/revoke`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ reason }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data as TempCustodyAuthItem;
+}
+
+export interface AdminUserSummary {
+  id: string;
+  full_name: string;
+  role: string;
+  primary_campus_id: string | null;
+  account_status: string;
+  eligibility_status: string;
+  deactivation_effective_at: string | null;
+  created_at: string;
+}
+
+export async function fetchAdminUsers(
+  accessToken: string,
+  signal?: AbortSignal
+): Promise<AdminUserSummary[]> {
+  const res = await fetch(`${API_BASE_URL}/admin/users?limit=30`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data as AdminUserSummary[];
+}
+
+export interface DisciplinaryActionItem {
+  id: string;
+  campus_id: string | null;
+  user_id: string | null;
+  issued_by: string | null;
+  action_type: string;
+  status: string;
+  reason: string;
+  starts_at: string;
+  ends_at: string | null;
+}
+
+export async function fetchDisciplinaryActions(
+  accessToken: string,
+  signal?: AbortSignal
+): Promise<DisciplinaryActionItem[]> {
+  const res = await fetch(`${API_BASE_URL}/admin/disciplinary-actions?limit=25`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data as DisciplinaryActionItem[];
+}
+
+export async function issueDisciplinaryAction(
+  accessToken: string,
+  userId: string,
+  payload: { campus_id: string; action_type: "warning" | "temporary_restriction" | "suspension" | "termination"; reason: string }
+): Promise<DisciplinaryActionItem> {
+  const res = await fetch(`${API_BASE_URL}/admin/users/${userId}/discipline`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data as DisciplinaryActionItem;
+}
+
+export async function reinstateAdminUser(
+  accessToken: string,
+  userId: string,
+  payload: { campus_id: string; reason: string }
+): Promise<unknown> {
+  const res = await fetch(`${API_BASE_URL}/admin/users/${userId}/reinstate`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data;
+}
+
+export interface DisciplinaryAppealItem {
+  id: string;
+  disciplinary_action_id: string;
+  appellant_id: string | null;
+  decision: string;
+  reason: string;
+  decision_notes: string | null;
+  created_at: string;
+}
+
+export async function fetchDisciplinaryAppeals(
+  accessToken: string,
+  signal?: AbortSignal
+): Promise<DisciplinaryAppealItem[]> {
+  const res = await fetch(`${API_BASE_URL}/admin/disciplinary-appeals?limit=25`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data as DisciplinaryAppealItem[];
+}
+
+export async function decideDisciplinaryAppeal(
+  accessToken: string,
+  appealId: string,
+  decision: "upheld" | "overturned",
+  decisionNotes: string
+): Promise<DisciplinaryAppealItem> {
+  const res = await fetch(`${API_BASE_URL}/admin/disciplinary-appeals/${appealId}/decide`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ decision, decision_notes: decisionNotes }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data as DisciplinaryAppealItem;
+}

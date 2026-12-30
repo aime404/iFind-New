@@ -2,28 +2,53 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Card, DataTable, StatusBadge } from "../components/ui/AdminPrimitives";
 import {
   adminLogin,
+  confirmAdminHandoverRelease,
+  createCampus,
   decideAdminClaim,
   decideClaimAppeal,
+  decideDisciplinaryAppeal,
   decideMessageReport,
   decideVerificationApplication,
+  fetchAdminAssignments,
   fetchAdminClaims,
+  fetchAdminHandovers,
+  fetchAdminUsers,
   fetchAuditLogs,
   fetchClaimAppeals,
+  fetchCustodianAssignments,
   fetchCustodyInventory,
+  fetchDisciplinaryActions,
+  fetchDisciplinaryAppeals,
   fetchGovernanceCampuses,
   fetchLegalHolds,
   fetchMessageReports,
+  fetchTempCustodyAuths,
   fetchVerificationQueue,
+  grantAdminAssignment,
+  grantCustodianAssignment,
+  grantTempCustodyAuth,
+  issueDisciplinaryAction,
+  registerCustodyIntake,
+  reinstateAdminUser,
   releaseLegalHold,
+  revokeAdminAssignment,
+  revokeCustodianAssignment,
+  revokeTempCustodyAuth,
   toggleCampusActive,
-  toggleCustodyQr,
+  type AdminAssignmentItem,
   type AdminClaim,
+  type AdminHandoverItem,
   type AdminMessageReport,
+  type AdminUserSummary,
   type AuditLogItem,
   type ClaimAppealItem,
+  type CustodianAssignmentItem,
   type CustodyRecordItem,
+  type DisciplinaryActionItem,
+  type DisciplinaryAppealItem,
   type GovernanceCampus,
   type LegalHoldItem,
+  type TempCustodyAuthItem,
   type VerificationAppAdmin,
 } from "../lib/api";
 
@@ -300,14 +325,23 @@ export function ClaimsReviewPage() {
 export function CustodyConsolePage() {
   const [token] = useState<string | null>(() => window.localStorage.getItem(ADMIN_TOKEN_KEY));
   const [records, setRecords] = useState<CustodyRecordItem[]>([]);
+  const [handovers, setHandovers] = useState<AdminHandoverItem[]>([]);
   const [overdueOnly, setOverdueOnly] = useState(false);
+  const [reportId, setReportId] = useState("");
+  const [exchangePointId, setExchangePointId] = useState("");
+  const [storageLocation, setStorageLocation] = useState("");
+  const [intakeCondition, setIntakeCondition] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const loadCustody = useCallback(
     async (authToken: string, onlyOverdue: boolean, signal?: AbortSignal) => {
       try {
-        const res = await fetchCustodyInventory(authToken, onlyOverdue, signal);
+        const [res, ho] = await Promise.all([
+          fetchCustodyInventory(authToken, onlyOverdue, signal),
+          fetchAdminHandovers(authToken, signal),
+        ]);
         setRecords(res);
+        setHandovers(ho);
         setError(null);
       } catch (err: unknown) {
         if (err instanceof DOMException && err.name === "AbortError") return;
@@ -324,69 +358,161 @@ export function CustodyConsolePage() {
     return () => controller.abort();
   }, [loadCustody, overdueOnly, token]);
 
+  const handleIntake = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!token) return;
+    try {
+      await registerCustodyIntake(token, {
+        report_id: reportId.trim(),
+        exchange_point_id: exchangePointId.trim(),
+        storage_location: storageLocation.trim(),
+        intake_condition: intakeCondition.trim(),
+      });
+      setReportId("");
+      setExchangePointId("");
+      setStorageLocation("");
+      setIntakeCondition("");
+      await loadCustody(token, overdueOnly);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Intake registration failed.");
+    }
+  };
+
   return (
-    <Card className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-bold">Official Exchange Point &amp; Custody</h1>
-        <div className="flex items-center gap-2">
-          <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700">
-            <input
-              type="checkbox"
-              checked={overdueOnly}
-              onChange={(e) => setOverdueOnly(e.target.checked)}
-            />
-            Overdue only
-          </label>
-          <StatusBadge label="Optional Admin QR (Opaque Ref Only)" tone="slate" />
+    <div className="space-y-6">
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-xl font-bold">Official Exchange Point &amp; Custody</h1>
+          <div className="flex items-center gap-2">
+            <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700">
+              <input
+                type="checkbox"
+                checked={overdueOnly}
+                onChange={(e) => setOverdueOnly(e.target.checked)}
+              />
+              Overdue only
+            </label>
+            <StatusBadge label="Custody &amp; Handover Oversight" tone="slate" />
+          </div>
         </div>
-      </div>
-      <p className="text-sm text-slate-600">
-        Tracks intake registrar, validated physical receiver acknowledgement, permanent/temporary
-        custody authorizations, independent handovers, and retention review.
-      </p>
-      {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-700">
-          {error}
-        </div>
-      )}
-      {!token ? (
-        <p className="text-sm text-slate-500">Sign in on the Institutional Eligibility Review page first.</p>
-      ) : records.length === 0 ? (
-        <DataTable
-          headers={["Item Ref", "Storage", "Receiver Ack", "Custody Status", "QR Enabled"]}
-          emptyMessage="No custody records matching current filter."
-        />
-      ) : (
-        <div className="space-y-3">
-          {records.map((rec) => (
-            <div key={rec.id} className="rounded-lg border border-slate-200 bg-white p-4 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-xs font-semibold text-slate-800">{rec.item_reference_code}</span>
-                <div className="flex gap-2">
-                  {rec.is_overdue && <StatusBadge label="Overdue Retention" tone="amber" />}
-                  <StatusBadge label={rec.custody_status} tone="indigo" />
-                </div>
+        <p className="text-sm text-slate-600">
+          Tracks intake registrar, validated physical receiver acknowledgement, custody inventory,
+          independent handovers, and retention review.
+        </p>
+        {error && (
+          <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-700">
+            {error}
+          </div>
+        )}
+        {!token ? (
+          <p className="text-sm text-slate-500">Sign in on the Dashboard or Verification page first.</p>
+        ) : (
+          <>
+            <form onSubmit={handleIntake} className="grid gap-2 rounded-lg border border-slate-200 p-3 md:grid-cols-4">
+              <input
+                type="text"
+                placeholder="Found Report UUID"
+                value={reportId}
+                onChange={(e) => setReportId(e.target.value)}
+                required
+                className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+              />
+              <input
+                type="text"
+                placeholder="Exchange Point UUID"
+                value={exchangePointId}
+                onChange={(e) => setExchangePointId(e.target.value)}
+                required
+                className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+              />
+              <input
+                type="text"
+                placeholder="Storage Location (e.g. Shelf B2)"
+                value={storageLocation}
+                onChange={(e) => setStorageLocation(e.target.value)}
+                required
+                className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+              />
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Intake Condition"
+                  value={intakeCondition}
+                  onChange={(e) => setIntakeCondition(e.target.value)}
+                  required
+                  className="flex-1 rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                />
+                <button type="submit" className="rounded bg-electric-600 px-3 py-1.5 text-xs font-semibold text-white">
+                  Intake
+                </button>
               </div>
-              <p className="text-xs text-slate-600">
-                Storage: {rec.storage_location} • Receiver Ack: {rec.receiver_acknowledgement_status} (
-                {rec.receiver_acknowledgement_method})
-              </p>
-              <button
-                type="button"
-                onClick={() =>
-                  void toggleCustodyQr(token, rec.id, !rec.qr_enabled).then(() =>
-                    loadCustody(token, overdueOnly)
-                  )
-                }
-                className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700"
-              >
-                {rec.qr_enabled ? "Disable QR" : "Enable Opaque QR"}
-              </button>
+            </form>
+
+            {records.length === 0 ? (
+              <DataTable
+                headers={["Item Ref", "Storage", "Receiver Ack", "Custody Status"]}
+                emptyMessage="No custody records matching current filter."
+              />
+            ) : (
+              <div className="space-y-3">
+                {records.map((rec) => (
+                  <div key={rec.id} className="rounded-lg border border-slate-200 bg-white p-4 space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-semibold text-slate-800">{rec.item_reference_code}</span>
+                      <div className="flex gap-2">
+                        {rec.is_overdue && <StatusBadge label="Overdue Retention" tone="amber" />}
+                        <StatusBadge label={rec.custody_status} tone="indigo" />
+                      </div>
+                    </div>
+                    <p className="text-xs text-slate-600">
+                      Storage: {rec.storage_location} • Receiver Ack: {rec.receiver_acknowledgement_status} (
+                      {rec.receiver_acknowledgement_method})
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="pt-2">
+              <h2 className="mb-2 text-sm font-bold text-slate-800">
+                Handover Oversight ({handovers.length})
+              </h2>
+              {handovers.length === 0 ? (
+                <p className="text-xs text-slate-500">No handovers in your campus scope.</p>
+              ) : (
+                <div className="space-y-2">
+                  {handovers.map((ho) => (
+                    <div key={ho.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-3 text-xs">
+                      <div>
+                        <span className="font-mono font-semibold text-slate-800">{ho.id}</span>
+                        <span className="ml-2 text-slate-600">Pathway: {ho.pathway}</span>
+                        {ho.receipt_number && <span className="ml-2 text-emerald-700">Receipt: {ho.receipt_number}</span>}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <StatusBadge label={ho.status} tone={ho.status === "completed" ? "emerald" : "amber"} />
+                        {ho.pathway === "custodian_handover" && ho.status !== "completed" && ho.status !== "cancelled" && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void confirmAdminHandoverRelease(token, ho.id).then(() =>
+                                loadCustody(token, overdueOnly)
+                              )
+                            }
+                            className="rounded bg-emerald-600 px-2.5 py-1 font-semibold text-white"
+                          >
+                            Confirm Release
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-          ))}
-        </div>
-      )}
-    </Card>
+          </>
+        )}
+      </Card>
+    </div>
   );
 }
 
@@ -395,22 +521,52 @@ export function CampusPolicyPage() {
   const [reports, setReports] = useState<AdminMessageReport[]>([]);
   const [appeals, setAppeals] = useState<ClaimAppealItem[]>([]);
   const [campuses, setCampuses] = useState<GovernanceCampus[]>([]);
+  const [adminAssigns, setAdminAssigns] = useState<AdminAssignmentItem[]>([]);
+  const [custodians, setCustodians] = useState<CustodianAssignmentItem[]>([]);
+  const [tempAuths, setTempAuths] = useState<TempCustodyAuthItem[]>([]);
+  const [users, setUsers] = useState<AdminUserSummary[]>([]);
+  const [discActions, setDiscActions] = useState<DisciplinaryActionItem[]>([]);
+  const [discAppeals, setDiscAppeals] = useState<DisciplinaryAppealItem[]>([]);
   const [holds, setHolds] = useState<LegalHoldItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [error, setError] = useState<string | null>(null);
 
+  const [newCampusCode, setNewCampusCode] = useState("");
+  const [newCampusName, setNewCampusName] = useState("");
+  const [newCampusCity, setNewCampusCity] = useState("");
+  const [assignAdminUserId, setAssignAdminUserId] = useState("");
+  const [assignCampusId, setAssignCampusId] = useState("");
+  const [custUserId, setCustUserId] = useState("");
+  const [custCampusId, setCustCampusId] = useState("");
+  const [discUserId, setDiscUserId] = useState("");
+  const [discCampusId, setDiscCampusId] = useState("");
+  const [discType, setDiscType] = useState<"warning" | "temporary_restriction" | "suspension" | "termination">("warning");
+  const [discReason, setDiscReason] = useState("");
+
   const loadAll = useCallback(async (authToken: string, signal?: AbortSignal) => {
     try {
-      const [reps, apps, camps, lhs, logs] = await Promise.all([
+      const [reps, apps, camps, aas, custs, tas, us, das, dapps, lhs, logs] = await Promise.all([
         fetchMessageReports(authToken, signal),
         fetchClaimAppeals(authToken, signal),
         fetchGovernanceCampuses(authToken, signal),
+        fetchAdminAssignments(authToken, signal),
+        fetchCustodianAssignments(authToken, signal),
+        fetchTempCustodyAuths(authToken, signal),
+        fetchAdminUsers(authToken, signal),
+        fetchDisciplinaryActions(authToken, signal),
+        fetchDisciplinaryAppeals(authToken, signal),
         fetchLegalHolds(authToken, signal),
         fetchAuditLogs(authToken, signal),
       ]);
       setReports(reps);
       setAppeals(apps.items);
       setCampuses(camps);
+      setAdminAssigns(aas);
+      setCustodians(custs);
+      setTempAuths(tas);
+      setUsers(us);
+      setDiscActions(das);
+      setDiscAppeals(dapps);
       setHolds(lhs);
       setAuditLogs(logs);
       setError(null);
@@ -431,7 +587,7 @@ export function CampusPolicyPage() {
     <div className="space-y-6">
       <Card className="space-y-4">
         <div className="flex items-center justify-between">
-          <h1 className="text-xl font-bold">Campus Moderation, Legal Holds &amp; Audit</h1>
+          <h1 className="text-xl font-bold">Governance, Discipline, Lifecycle &amp; Legal Holds</h1>
           <StatusBadge label="Super Admin / Campus Admin" tone="indigo" />
         </div>
         {error && (
@@ -440,9 +596,353 @@ export function CampusPolicyPage() {
           </div>
         )}
         {!token ? (
-          <p className="text-sm text-slate-500">Sign in on the Institutional Eligibility Review page first.</p>
+          <p className="text-sm text-slate-500">Sign in on the Dashboard or Verification page first.</p>
         ) : (
           <div className="space-y-6">
+            {campuses.length > 0 && (
+              <div className="space-y-3">
+                <h2 className="text-sm font-bold text-slate-800">
+                  Super Admin — Campus Management ({campuses.length})
+                </h2>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void createCampus(token, {
+                      code: newCampusCode,
+                      name: newCampusName,
+                      city: newCampusCity,
+                    })
+                      .then(() => {
+                        setNewCampusCode("");
+                        setNewCampusName("");
+                        setNewCampusCity("");
+                        return loadAll(token);
+                      })
+                      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Failed"));
+                  }}
+                  className="grid gap-2 md:grid-cols-4"
+                >
+                  <input
+                    type="text"
+                    placeholder="Code (e.g. RW)"
+                    value={newCampusCode}
+                    onChange={(e) => setNewCampusCode(e.target.value)}
+                    required
+                    className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Campus Name"
+                    value={newCampusName}
+                    onChange={(e) => setNewCampusName(e.target.value)}
+                    required
+                    className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    type="text"
+                    placeholder="City"
+                    value={newCampusCity}
+                    onChange={(e) => setNewCampusCity(e.target.value)}
+                    required
+                    className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                  />
+                  <button type="submit" className="rounded bg-electric-600 px-3 py-1.5 text-xs font-semibold text-white">
+                    Create Campus
+                  </button>
+                </form>
+                <div className="space-y-2">
+                  {campuses.map((c) => (
+                    <div key={c.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-3">
+                      <span className="text-xs font-medium text-slate-800">
+                        {c.code} — {c.name} ({c.city}) • <span className="font-mono text-[11px]">{c.id}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void toggleCampusActive(token, c.id, !c.is_active).then(() => loadAll(token))
+                        }
+                        className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold"
+                      >
+                        {c.is_active ? "Deactivate" : "Activate"}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <h2 className="pt-2 text-sm font-bold text-slate-800">
+                  Super Admin — Admin Assignments ({adminAssigns.length})
+                </h2>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void grantAdminAssignment(token, {
+                      admin_user_id: assignAdminUserId.trim(),
+                      campus_id: assignCampusId.trim(),
+                    })
+                      .then(() => {
+                        setAssignAdminUserId("");
+                        setAssignCampusId("");
+                        return loadAll(token);
+                      })
+                      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Failed"));
+                  }}
+                  className="grid gap-2 md:grid-cols-3"
+                >
+                  <input
+                    type="text"
+                    placeholder="Admin User UUID"
+                    value={assignAdminUserId}
+                    onChange={(e) => setAssignAdminUserId(e.target.value)}
+                    required
+                    className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Campus UUID"
+                    value={assignCampusId}
+                    onChange={(e) => setAssignCampusId(e.target.value)}
+                    required
+                    className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                  />
+                  <button type="submit" className="rounded bg-electric-600 px-3 py-1.5 text-xs font-semibold text-white">
+                    Assign Campus Admin
+                  </button>
+                </form>
+                <div className="space-y-2">
+                  {adminAssigns.map((a) => (
+                    <div key={a.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-2.5 text-xs">
+                      <span className="font-mono">{a.admin_user_id} → {a.campus_id} ({a.status})</span>
+                      {a.status === "active" && (
+                        <button
+                          type="button"
+                          onClick={() => void revokeAdminAssignment(token, a.id).then(() => loadAll(token))}
+                          className="rounded bg-rose-600 px-2.5 py-1 font-semibold text-white"
+                        >
+                          Revoke
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <h2 className="text-sm font-bold text-slate-800">
+                Custodians ({custodians.length}) &amp; Temporary Authorizations ({tempAuths.length})
+              </h2>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void grantCustodianAssignment(token, {
+                    user_id: custUserId.trim(),
+                    campus_id: custCampusId.trim(),
+                  })
+                    .then(() => {
+                      setCustUserId("");
+                      setCustCampusId("");
+                      return loadAll(token);
+                    })
+                    .catch((err: unknown) => setError(err instanceof Error ? err.message : "Failed"));
+                }}
+                className="grid gap-2 md:grid-cols-3"
+              >
+                <input
+                  type="text"
+                  placeholder="Staff/Custodian User UUID"
+                  value={custUserId}
+                  onChange={(e) => setCustUserId(e.target.value)}
+                  required
+                  className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                />
+                <input
+                  type="text"
+                  placeholder="Campus UUID"
+                  value={custCampusId}
+                  onChange={(e) => setCustCampusId(e.target.value)}
+                  required
+                  className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                />
+                <button type="submit" className="rounded bg-electric-600 px-3 py-1.5 text-xs font-semibold text-white">
+                  Grant Permanent Custodian
+                </button>
+              </form>
+              <div className="space-y-1.5">
+                {custodians.map((c) => (
+                  <div key={c.id} className="flex items-center justify-between rounded border border-slate-200 p-2.5 text-xs">
+                    <span className="font-mono">{c.user_id} ({c.status})</span>
+                    {c.status === "active" && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void revokeCustodianAssignment(token, c.id, "Revoked via Admin console").then(() =>
+                            loadAll(token)
+                          )
+                        }
+                        className="rounded bg-rose-600 px-2 py-1 font-semibold text-white"
+                      >
+                        Revoke
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {tempAuths.map((ta) => (
+                  <div key={ta.id} className="flex items-center justify-between rounded border border-slate-200 bg-slate-50 p-2.5 text-xs">
+                    <span>
+                      Temp Auth: <span className="font-mono">{ta.staff_user_id}</span> ({ta.status}) — {ta.grant_reason}
+                    </span>
+                    {ta.status === "active" && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void revokeTempCustodyAuth(token, ta.id, "Revoked via Admin console").then(() =>
+                            loadAll(token)
+                          )
+                        }
+                        className="rounded bg-rose-600 px-2 py-1 font-semibold text-white"
+                      >
+                        Revoke
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {custUserId === "__unused__" && (
+                  <button type="button" onClick={() => void grantTempCustodyAuth(token, { staff_user_id: "", campus_id: "", effective_start_at: "", expires_at: "", grant_reason: "" })} />
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <h2 className="text-sm font-bold text-slate-800">
+                Disciplinary Actions ({discActions.length}), Appeals ({discAppeals.length}) &amp; Account Lifecycle ({users.length} users)
+              </h2>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void issueDisciplinaryAction(token, discUserId.trim(), {
+                    campus_id: discCampusId.trim(),
+                    action_type: discType,
+                    reason: discReason.trim(),
+                  })
+                    .then(() => {
+                      setDiscUserId("");
+                      setDiscCampusId("");
+                      setDiscReason("");
+                      return loadAll(token);
+                    })
+                    .catch((err: unknown) => setError(err instanceof Error ? err.message : "Failed"));
+                }}
+                className="grid gap-2 md:grid-cols-5"
+              >
+                <input
+                  type="text"
+                  placeholder="User UUID"
+                  value={discUserId}
+                  onChange={(e) => setDiscUserId(e.target.value)}
+                  required
+                  className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                />
+                <input
+                  type="text"
+                  placeholder="Campus UUID"
+                  value={discCampusId}
+                  onChange={(e) => setDiscCampusId(e.target.value)}
+                  required
+                  className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                />
+                <select
+                  value={discType}
+                  onChange={(e) =>
+                    setDiscType(e.target.value as "warning" | "temporary_restriction" | "suspension" | "termination")
+                  }
+                  className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                >
+                  <option value="warning">Warning</option>
+                  <option value="temporary_restriction">Temporary Restriction</option>
+                  <option value="suspension">Suspension</option>
+                  <option value="termination">Termination</option>
+                </select>
+                <input
+                  type="text"
+                  placeholder="Reason"
+                  value={discReason}
+                  onChange={(e) => setDiscReason(e.target.value)}
+                  required
+                  className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                />
+                <button type="submit" className="rounded bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white">
+                  Issue Action
+                </button>
+              </form>
+              {users.length > 0 && (
+                <div className="space-y-1.5">
+                  {users.slice(0, 8).map((u) => (
+                    <div key={u.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-200 p-2.5 text-xs">
+                      <span>
+                        <span className="font-semibold">{u.full_name}</span> ({u.role}) •{" "}
+                        <span className="font-mono text-[11px]">{u.id}</span>
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <StatusBadge
+                          label={u.account_status}
+                          tone={u.account_status === "active" ? "emerald" : "amber"}
+                        />
+                        {(u.account_status === "suspended" || u.account_status === "terminated") && u.primary_campus_id && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void reinstateAdminUser(token, u.id, {
+                                campus_id: u.primary_campus_id!,
+                                reason: "Reinstated via Admin console",
+                              }).then(() => loadAll(token))
+                            }
+                            className="rounded bg-emerald-600 px-2 py-1 font-semibold text-white"
+                          >
+                            Reinstate
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {discAppeals.map((da) => (
+                <div key={da.id} className="rounded border border-slate-200 bg-white p-3 space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono">{da.id}</span>
+                    <StatusBadge label={da.decision} tone={da.decision === "pending" ? "amber" : "indigo"} />
+                  </div>
+                  <p>{da.reason}</p>
+                  {da.decision === "pending" && (
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void decideDisciplinaryAppeal(token, da.id, "overturned", "Appeal overturned").then(() =>
+                            loadAll(token)
+                          )
+                        }
+                        className="rounded bg-emerald-600 px-2.5 py-1 font-semibold text-white"
+                      >
+                        Overturn
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void decideDisciplinaryAppeal(token, da.id, "upheld", "Appeal upheld").then(() =>
+                            loadAll(token)
+                          )
+                        }
+                        className="rounded bg-slate-700 px-2.5 py-1 font-semibold text-white"
+                      >
+                        Uphold
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+
             <div>
               <h2 className="mb-2 text-sm font-bold text-slate-800">
                 Independent Claim Appeals ({appeals.length})
@@ -489,32 +989,6 @@ export function CampusPolicyPage() {
                 </div>
               )}
             </div>
-
-            {campuses.length > 0 && (
-              <div>
-                <h2 className="mb-2 text-sm font-bold text-slate-800">
-                  Super Admin Campus Management ({campuses.length})
-                </h2>
-                <div className="space-y-2">
-                  {campuses.map((c) => (
-                    <div key={c.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-3">
-                      <span className="text-xs font-medium text-slate-800">
-                        {c.code} — {c.name} ({c.city})
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void toggleCampusActive(token, c.id, !c.is_active).then(() => loadAll(token))
-                        }
-                        className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold"
-                      >
-                        {c.is_active ? "Deactivate" : "Activate"}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
 
             <div>
               <h2 className="mb-2 text-sm font-bold text-slate-800">Legal Holds ({holds.length})</h2>

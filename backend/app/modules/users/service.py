@@ -93,7 +93,7 @@ class UserService:
         open_handover = db.execute(
             select(Handover.id).where(
                 or_(Handover.expected_releaser_id == user_id, Handover.expected_recipient_id == user_id),
-                Handover.status.in_(("pending_confirmations", "partially_confirmed")),
+                Handover.status.in_(("pending_confirmation", "pending_confirmations", "partially_confirmed")),
             ).limit(1)
         ).scalar_one_or_none()
         if open_handover is not None:
