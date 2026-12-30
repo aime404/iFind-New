@@ -186,7 +186,10 @@ export function AccountPage() {
               </h1>
               <div className="mt-3 flex flex-wrap gap-2">
                 <StatusBadge label={`Account: ${user.account_status}`} tone="emerald" />
-                <StatusBadge label={`Eligibility: ${user.eligibility_status}`} tone="amber" />
+                <StatusBadge
+                  label={`Eligibility: ${user.eligibility_status.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())}`}
+                  tone={user.eligibility_status === "verified_eligible" ? "emerald" : "amber"}
+                />
               </div>
             </div>
             <Button

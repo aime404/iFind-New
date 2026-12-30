@@ -208,7 +208,7 @@ export function MessagesPage() {
                 <div className="flex items-center gap-2">
                   <h2 className="text-lg font-bold text-slate-900">{selectedConv.other_participant_name}</h2>
                   <StatusBadge
-                    label={wsConnected ? "Live WebSocket" : "REST Sync"}
+                    label={wsConnected ? t("messages.wsLive") : t("messages.restFallback")}
                     tone={wsConnected ? "emerald" : "slate"}
                   />
                 </div>
@@ -242,7 +242,7 @@ export function MessagesPage() {
                           }}
                           className="underline"
                         >
-                          Report
+                          {t("messages.reportMsg")}
                         </button>
                       )}
                     </div>
@@ -272,7 +272,7 @@ export function MessagesPage() {
 
       <Card className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-bold text-slate-900">Notification Centre ({notifications.length})</h2>
+          <h2 className="text-lg font-bold text-slate-900">{t("notifs.title")} ({notifications.length})</h2>
           <Button
             variant="secondary"
             onClick={async () => {
@@ -280,18 +280,18 @@ export function MessagesPage() {
               await loadAll();
             }}
           >
-            Mark All Read
+            {t("notifs.markAllRead")}
           </Button>
         </div>
         {notifications.length === 0 ? (
-          <p className="text-sm text-slate-500">No notifications yet.</p>
+          <p className="text-sm text-slate-500">{t("state.empty")}</p>
         ) : (
           <div className="space-y-2">
             {notifications.map((n) => (
               <div
                 key={n.id}
-                className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 ${
-                  n.read_at ? "border-slate-200 bg-white" : "border-electric-600 bg-blue-50"
+                className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 transition ${
+                  n.read_at ? "border-slate-200 bg-white" : "border-electric-600 bg-blue-50/70"
                 }`}
               >
                 <div>
@@ -309,7 +309,7 @@ export function MessagesPage() {
                       await loadAll();
                     }}
                   >
-                    Mark Read
+                    {t("notifs.markRead")}
                   </Button>
                 )}
               </div>

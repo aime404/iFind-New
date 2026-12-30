@@ -21,10 +21,17 @@ export function ReportPage() {
   const { accessToken, user } = useAuth();
 
   const [searchParams] = useSearchParams();
-  const initialType = searchParams.get("type") === "found" ? "found" : "lost";
+  const typeParam = searchParams.get("type");
+  const initialType = typeParam === "found" ? "found" : "lost";
   const [campuses, setCampuses] = useState<CampusItem[]>([]);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [reportType, setReportType] = useState<"lost" | "found">(initialType);
+
+  useEffect(() => {
+    if (typeParam === "found" || typeParam === "lost") {
+      setReportType(typeParam);
+    }
+  }, [typeParam]);
   const [campusId, setCampusId] = useState(user?.primary_campus_id ?? "");
   const [categoryId, setCategoryId] = useState("");
   const [title, setTitle] = useState("");
@@ -134,12 +141,12 @@ export function ReportPage() {
           />
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <div>
-            <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Report Type
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/50 p-4">
+            <span className="block text-xs font-bold uppercase tracking-wider text-navy-900">
+              {t("report.stepType")}
             </span>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {(["lost", "found"] as const).map((typ) => (
                 <button
                   key={typ}
@@ -147,7 +154,7 @@ export function ReportPage() {
                   onClick={() => setReportType(typ)}
                   className={`rounded-xl border px-4 py-3 text-left text-sm font-semibold transition-all ${
                     reportType === typ
-                      ? "border-electric-600 bg-blue-50/70 text-navy-900 ring-2 ring-electric-600/20"
+                      ? "border-electric-600 bg-blue-50/80 text-navy-900 ring-2 ring-electric-600/20"
                       : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                   }`}
                 >
@@ -155,42 +162,44 @@ export function ReportPage() {
                 </button>
               ))}
             </div>
+            <div className="grid grid-cols-1 gap-4 pt-2 md:grid-cols-2">
+              <Select
+                id="report-campus"
+                label={t("report.campus")}
+                value={campusId}
+                onChange={(e) => setCampusId(e.target.value)}
+                required
+              >
+                {campuses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+
+              <Select
+                id="report-category"
+                label={t("report.category")}
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                required
+              >
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {categoryLabel(c)}
+                  </option>
+                ))}
+              </Select>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <Select
-              id="report-campus"
-              label="Campus"
-              value={campusId}
-              onChange={(e) => setCampusId(e.target.value)}
-              required
-            >
-              {campuses.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
-
-            <Select
-              id="report-category"
-              label="Category"
-              value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-              required
-            >
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {categoryLabel(c)}
-                </option>
-              ))}
-            </Select>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-4">
+            <span className="block text-xs font-bold uppercase tracking-wider text-navy-900">
+              {t("report.stepDetails")}
+            </span>
             <Input
               id="report-title"
-              label="Item Title"
+              label={t("report.title")}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="General title (no serial numbers or PII)"
@@ -198,46 +207,53 @@ export function ReportPage() {
               required
             />
 
-            <Input
-              id="report-date"
-              label="Date & Time"
-              type="datetime-local"
-              value={eventDate}
-              onChange={(e) => setEventDate(e.target.value)}
+            <Textarea
+              id="report-description"
+              label={t("report.publicDesc")}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="General appearance without serial numbers or personal identifiers."
+              minLength={10}
+              rows={3}
               required
             />
+
+            <div className="rounded-2xl border border-amber-200/80 bg-amber-50/50 p-4">
+              <Textarea
+                id="report-private-features"
+                label={t("report.privateFeatures")}
+                hint="Used for smart matching and Admin ownership verification only."
+                value={distinguishingFeatures}
+                onChange={(e) => setDistinguishingFeatures(e.target.value)}
+                rows={3}
+              />
+            </div>
           </div>
 
-          <Input
-            id="report-location"
-            label="Approximate Campus Location"
-            value={approximateLocation}
-            onChange={(e) => setApproximateLocation(e.target.value)}
-            placeholder="e.g. Main Library Ground Floor"
-            minLength={2}
-            required
-          />
+          <div className="space-y-4 rounded-2xl border border-slate-200/80 bg-slate-50/50 p-4">
+            <span className="block text-xs font-bold uppercase tracking-wider text-navy-900">
+              {t("report.stepLocation")}
+            </span>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Input
+                id="report-location"
+                label={t("report.location")}
+                value={approximateLocation}
+                onChange={(e) => setApproximateLocation(e.target.value)}
+                placeholder="e.g. Main Library Ground Floor"
+                minLength={2}
+                required
+              />
 
-          <Textarea
-            id="report-description"
-            label="Public Description"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="General appearance without serial numbers or personal identifiers."
-            minLength={10}
-            rows={3}
-            required
-          />
-
-          <div className="rounded-2xl border border-amber-200/80 bg-amber-50/50 p-4">
-            <Textarea
-              id="report-private-features"
-              label="Private Distinguishing Features (Hidden from Public)"
-              hint="Used for smart matching and Admin ownership verification only."
-              value={distinguishingFeatures}
-              onChange={(e) => setDistinguishingFeatures(e.target.value)}
-              rows={3}
-            />
+              <Input
+                id="report-date"
+                label={t("report.eventDate")}
+                type="datetime-local"
+                value={eventDate}
+                onChange={(e) => setEventDate(e.target.value)}
+                required
+              />
+            </div>
           </div>
 
           <div className="space-y-3">

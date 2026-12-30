@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { HealthResponse } from "@ifind/shared";
 import { useLocale } from "../i18n/LocaleContext";
@@ -37,9 +37,11 @@ export function DiscoverPage() {
   const [query, setQuery] = useState("");
   const [reportType, setReportType] = useState("all");
   const [categoryId, setCategoryId] = useState("");
+  const [sortBy, setSortBy] = useState<"newest" | "oldest" | "title">("newest");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedReport, setSelectedReport] = useState<ReportPublic | null>(null);
+  const detailRef = useRef<HTMLDivElement | null>(null);
   const [selectedMatches, setSelectedMatches] = useState<MatchSuggestion[]>([]);
   const [claimEvidenceType, setClaimEvidenceType] = useState<
     "description" | "hidden_feature" | "photograph" | "receipt" | "serial_number" | "purchase_record" | "identifying_mark"
@@ -112,6 +114,9 @@ export function DiscoverPage() {
       setSelectedReport(item);
       setSelectedMatches([]);
     }
+    requestAnimationFrame(() => {
+      detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
   };
 
   return (
@@ -122,7 +127,11 @@ export function DiscoverPage() {
           <div className="max-w-2xl space-y-3">
             <div className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-white/10 px-3.5 py-1 text-xs font-semibold text-blue-100 backdrop-blur-sm">
               <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              {health ? `${health.institution} · ${health.campus}` : t("app.institution")}
+              {health
+                ? health.campus.startsWith(health.institution)
+                  ? health.campus
+                  : `${health.institution} · ${health.campus}`
+                : t("app.institution")}
             </div>
             <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
               {t("discover.title")}
@@ -155,10 +164,10 @@ export function DiscoverPage() {
             </div>
             <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-md">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-blue-200">
-                System Status
+                {t("discover.systemStatus")}
               </p>
               <p className="mt-1 text-sm font-bold text-emerald-300">
-                {health ? `API ${health.status.toUpperCase()}` : "Checking..."}
+                {health ? `API ${health.status.toUpperCase()}` : t("state.loading")}
               </p>
             </div>
           </div>
@@ -168,7 +177,7 @@ export function DiscoverPage() {
       {/* Search & Category Filter Bar */}
       <Card className="border-slate-200/90 shadow-md shadow-slate-200/40">
         <form onSubmit={handleSearch} className="grid grid-cols-1 gap-4 md:grid-cols-12">
-          <div className="md:col-span-5">
+          <div className="md:col-span-4">
             <Input
               id="discover-q"
               label={t("discover.searchLabel")}
@@ -180,7 +189,7 @@ export function DiscoverPage() {
           <div className="md:col-span-3">
             <Select
               id="discover-type"
-              label="Report Type"
+              label={t("discover.reportType")}
               value={reportType}
               onChange={(e) => setReportType(e.target.value)}
             >
@@ -189,10 +198,10 @@ export function DiscoverPage() {
               <option value="lost">{t("discover.lostItems")}</option>
             </Select>
           </div>
-          <div className="md:col-span-2">
+          <div className="md:col-span-3">
             <Select
               id="discover-cat"
-              label="Category"
+              label={t("discover.category")}
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
             >
@@ -211,39 +220,59 @@ export function DiscoverPage() {
           </div>
         </form>
 
-        {categories.length > 0 && (
-          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
-            <button
-              type="button"
-              onClick={() => setCategoryId("")}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                categoryId === ""
-                  ? "bg-navy-900 text-white shadow-sm"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-              }`}
-            >
-              All Categories
-            </button>
-            {categories.map((c) => (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+          {categories.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
               <button
-                key={c.id}
                 type="button"
-                onClick={() => setCategoryId(c.id)}
+                onClick={() => setCategoryId("")}
                 className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                  categoryId === c.id
-                    ? "bg-electric-600 text-white shadow-sm"
+                  categoryId === ""
+                    ? "bg-navy-900 text-white shadow-sm"
                     : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                 }`}
               >
-                {categoryName(c.id)}
+                {t("discover.allCategories")}
               </button>
-            ))}
+              {categories.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setCategoryId(c.id)}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                    categoryId === c.id
+                      ? "bg-electric-600 text-white shadow-sm"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
+                >
+                  {categoryName(c.id)}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div />
+          )}
+          <div className="flex items-center gap-2">
+            <label htmlFor="discover-sort" className="text-xs font-semibold text-slate-500">
+              {t("discover.sortLabel")}
+            </label>
+            <select
+              id="discover-sort"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as "newest" | "oldest" | "title")}
+              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-electric-600"
+            >
+              <option value="newest">{t("discover.sortNewest")}</option>
+              <option value="oldest">{t("discover.sortOldest")}</option>
+              <option value="title">{t("discover.sortTitle")}</option>
+            </select>
           </div>
-        )}
+        </div>
       </Card>
 
       {/* Item Detail & Claim Panel */}
       {selectedReport && (
+        <div ref={detailRef} className="scroll-mt-20">
         <Card className="border-2 border-electric-600/80 bg-white shadow-xl shadow-electric-600/10">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
             <div className="space-y-1.5">
@@ -257,7 +286,7 @@ export function DiscoverPage() {
               <h2 className="text-2xl font-bold text-slate-900">{selectedReport.title}</h2>
             </div>
             <Button variant="secondary" onClick={() => setSelectedReport(null)}>
-              Close Preview
+              {t("discover.closePreview")}
             </Button>
           </div>
 
@@ -275,8 +304,8 @@ export function DiscoverPage() {
                   ))}
                 </div>
               ) : (
-                <div className="flex h-40 items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
-                  No public photographs attached to this report
+                <div className="flex h-40 items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 text-center text-xs font-medium text-slate-500">
+                  {t("discover.noPhotos")}
                 </div>
               )}
 
@@ -298,7 +327,7 @@ export function DiscoverPage() {
             <div className="space-y-5 lg:col-span-6">
               <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                  Advisory Smart Matching Suggestions (Never Proves Ownership)
+                  {t("discover.matchesTitle")}
                 </h3>
                 {selectedMatches.length === 0 ? (
                   <p className="mt-2 text-xs text-slate-500">No advisory matches computed yet.</p>
@@ -345,13 +374,13 @@ export function DiscoverPage() {
                   className="space-y-3 rounded-2xl border border-electric-600/20 bg-blue-50/40 p-4"
                 >
                   <h3 className="text-xs font-bold uppercase tracking-wider text-navy-900">
-                    Submit Private Ownership Claim (Verified Eligible Users Only)
+                    {t("discover.claimTitle")}
                   </h3>
                   {claimErr && <ErrorState message={claimErr} />}
                   {claimMsg && <SuccessState message={claimMsg} />}
                   <Select
                     id="claim-evidence-type"
-                    label="Evidence Type"
+                    label={t("discover.evidenceType")}
                     value={claimEvidenceType}
                     onChange={(e) => setClaimEvidenceType(e.target.value as typeof claimEvidenceType)}
                   >
@@ -365,7 +394,7 @@ export function DiscoverPage() {
                   </Select>
                   <Textarea
                     id="claim-evidence-desc"
-                    label="Private Ownership Evidence"
+                    label={t("discover.evidenceDesc")}
                     value={claimDesc}
                     onChange={(e) => setClaimDesc(e.target.value)}
                     placeholder="Describe hidden features, serial numbers, or proof of ownership..."
@@ -374,7 +403,7 @@ export function DiscoverPage() {
                   />
                   <div className="flex flex-wrap gap-2">
                     <Button type="submit" disabled={claimDesc.trim().length < 3} className="flex-1">
-                      Submit Private Claim
+                      {t("discover.submitClaim")}
                     </Button>
                     <Button
                       type="button"
@@ -389,7 +418,7 @@ export function DiscoverPage() {
                         }
                       }}
                     >
-                      Message Reporter
+                      {t("discover.messageReporter")}
                     </Button>
                   </div>
                 </form>
@@ -407,6 +436,7 @@ export function DiscoverPage() {
             </div>
           </div>
         </Card>
+        </div>
       )}
 
       {/* Marketplace Feed */}
@@ -422,7 +452,13 @@ export function DiscoverPage() {
       {!loading && !error && reports.length > 0 && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {reports.map((rep) => {
+            {[...reports]
+              .sort((a, b) => {
+                if (sortBy === "title") return a.title.localeCompare(b.title);
+                if (sortBy === "oldest") return new Date(a.event_date).getTime() - new Date(b.event_date).getTime();
+                return new Date(b.event_date).getTime() - new Date(a.event_date).getTime();
+              })
+              .map((rep) => {
               const coverImg = rep.images?.[0]?.image_url;
               return (
                 <article
@@ -491,7 +527,8 @@ export function DiscoverPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5">
             <span className="text-xs font-medium text-slate-600">
-              Showing {offset + 1}–{offset + reports.length} of {total} items
+              {t("discover.showing")} {offset + 1}–{offset + reports.length} {t("discover.of")} {total}{" "}
+              {t("discover.items")}
             </span>
             <div className="flex gap-2">
               <Button
@@ -499,14 +536,14 @@ export function DiscoverPage() {
                 disabled={offset === 0}
                 onClick={() => void loadReports(Math.max(0, offset - PAGE_SIZE))}
               >
-                Previous
+                {t("discover.previous")}
               </Button>
               <Button
                 variant="secondary"
                 disabled={!hasNext}
                 onClick={() => void loadReports(offset + PAGE_SIZE)}
               >
-                Next
+                {t("discover.next")}
               </Button>
             </div>
           </div>

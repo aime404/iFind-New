@@ -1,5 +1,19 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
-import { translate, type Locale, type TranslationKey } from "@ifind/shared";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { SUPPORTED_LOCALES, translate, type Locale, type TranslationKey } from "@ifind/shared";
+
+const LOCALE_STORAGE_KEY = "ifind_locale";
+
+function loadInitialLocale(): Locale {
+  try {
+    const saved = window.localStorage.getItem(LOCALE_STORAGE_KEY);
+    if (saved && (SUPPORTED_LOCALES as readonly string[]).includes(saved)) {
+      return saved as Locale;
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return "en";
+}
 
 interface LocaleContextValue {
   locale: Locale;
@@ -10,7 +24,21 @@ interface LocaleContextValue {
 const LocaleContext = createContext<LocaleContextValue | null>(null);
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocale] = useState<Locale>("en");
+  const [locale, setLocaleState] = useState<Locale>(loadInitialLocale);
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
+
+  const setLocale = (next: Locale) => {
+    setLocaleState(next);
+    try {
+      window.localStorage.setItem(LOCALE_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage write errors
+    }
+  };
+
   const t = (key: TranslationKey) => translate(locale, key);
 
   return (

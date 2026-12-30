@@ -2,9 +2,11 @@ import { useState, type ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import { SUPPORTED_LOCALES, type Locale } from "@ifind/shared";
 import { useLocale } from "../i18n/LocaleContext";
+import { useAdminAuth } from "../auth/AdminAuthContext";
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const { locale, setLocale, t } = useLocale();
+  const { role, fullName, signOut } = useAdminAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const navItems = [
@@ -39,7 +41,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen bg-[#F4F7FB] text-slate-900">
-      <aside className="hidden w-68 flex-col border-r border-white/10 bg-navy-900 p-6 text-white shadow-xl md:flex">
+      <aside className="hidden w-72 shrink-0 flex-col border-r border-white/10 bg-navy-900 p-6 text-white shadow-xl md:flex">
         <div className="flex items-center gap-3">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-electric-500 to-blue-700 text-sm font-extrabold text-white shadow-md shadow-electric-600/30 ring-1 ring-white/20">
             iF
@@ -49,54 +51,81 @@ export function AdminShell({ children }: { children: ReactNode }) {
               {t("app.brand")} <span className="text-xs font-semibold uppercase text-blue-300">Admin</span>
             </div>
             <div className="text-[10px] font-medium uppercase tracking-wider text-blue-200/80">
-              Governance Console
+              {t("admin.consoleSubtitle")}
             </div>
           </div>
         </div>
-        <div className="mt-4 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-blue-100">
-          Scope: {t("app.institution")}
+        <div className="mt-4 space-y-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-xs text-blue-100">
+          <div className="font-semibold text-white">{fullName ?? "Administrator"}</div>
+          <div className="text-[11px] text-blue-200/90">
+            {t("admin.scopeLabel")}: {role === "super_admin" ? t("admin.superAdminScope") : t("app.institution")}
+          </div>
         </div>
         {navList}
-        <div className="mt-auto pt-6 border-t border-navy-800">
-          <label className="block text-[11px] uppercase text-slate-400 mb-1">Language</label>
-          <select
-            aria-label="Language"
-            value={locale}
-            onChange={(e) => setLocale(e.target.value as Locale)}
-            className="w-full rounded-lg border border-slate-700 bg-navy-800 px-2.5 py-1.5 text-xs font-semibold uppercase text-white"
+        <div className="mt-auto space-y-3 border-t border-navy-800 pt-6">
+          <div>
+            <label htmlFor="admin-lang-desktop" className="mb-1 block text-[11px] uppercase text-slate-400">
+              {t("admin.language")}
+            </label>
+            <select
+              id="admin-lang-desktop"
+              aria-label={t("admin.language")}
+              value={locale}
+              onChange={(e) => setLocale(e.target.value as Locale)}
+              className="w-full rounded-lg border border-slate-700 bg-navy-800 px-2.5 py-1.5 text-xs font-semibold uppercase text-white"
+            >
+              {SUPPORTED_LOCALES.map((loc) => (
+                <option key={loc} value={loc}>
+                  {loc.toUpperCase()}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
+            type="button"
+            onClick={signOut}
+            className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
           >
-            {SUPPORTED_LOCALES.map((loc) => (
-              <option key={loc} value={loc}>
-                {loc.toUpperCase()}
-              </option>
-            ))}
-          </select>
+            {t("action.logout")}
+          </button>
         </div>
       </aside>
 
       <div className="min-w-0 flex-1">
         <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 md:hidden">
-          <div>
-            <span className="font-bold text-navy-900">iFind Admin</span>
+          <div className="min-w-0">
+            <span className="font-bold text-navy-900">{t("app.brand")} Admin</span>
             <span className="ml-2 rounded bg-surface-tint px-1.5 py-0.5 text-[10px] font-semibold text-electric-700">
-              {t("app.institution")}
+              {role === "super_admin" ? "Super Admin" : t("app.institution")}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => setDrawerOpen((p) => !p)}
-            className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-semibold"
-          >
-            {drawerOpen ? "Close" : "Menu"}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={signOut}
+              className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-700"
+            >
+              {t("action.logout")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDrawerOpen((p) => !p)}
+              className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-semibold"
+            >
+              {drawerOpen ? t("admin.close") : t("admin.menu")}
+            </button>
+          </div>
         </header>
         {drawerOpen && (
           <div className="border-b border-navy-800 bg-navy-900 px-4 pb-4 text-white md:hidden">
             {navList}
             <div className="mt-4 border-t border-navy-800 pt-3">
-              <label className="mb-1 block text-[11px] uppercase text-slate-400">Language</label>
+              <label htmlFor="admin-lang-mobile" className="mb-1 block text-[11px] uppercase text-slate-400">
+                {t("admin.language")}
+              </label>
               <select
-                aria-label="Mobile Language"
+                id="admin-lang-mobile"
+                aria-label={t("admin.language")}
                 value={locale}
                 onChange={(e) => setLocale(e.target.value as Locale)}
                 className="w-full rounded-lg border border-slate-700 bg-navy-800 px-2.5 py-1.5 text-xs font-semibold uppercase text-white"
@@ -110,7 +139,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             </div>
           </div>
         )}
-        <main className="p-6 md:p-8">{children}</main>
+        <main className="mx-auto max-w-7xl p-4 sm:p-6 md:p-8">{children}</main>
       </div>
     </div>
   );

@@ -23,7 +23,7 @@ export function Input({
       <input
         id={id}
         aria-invalid={Boolean(error)}
-        className={`w-full rounded-lg border px-3.5 py-2.5 text-sm text-slate-900 transition focus:outline-none focus:ring-2 focus:ring-electric-600 ${
+        className={`h-[42px] w-full rounded-xl border px-3.5 py-2 text-sm text-slate-900 transition focus:outline-none focus:ring-2 focus:ring-electric-600 ${
           error ? "border-red-500 bg-red-50/30" : "border-slate-300 bg-white"
         } ${className}`}
         {...props}
@@ -50,7 +50,7 @@ export function Select({
       <select
         id={id}
         aria-invalid={Boolean(error)}
-        className={`w-full rounded-lg border px-3.5 py-2.5 text-sm text-slate-900 transition focus:outline-none focus:ring-2 focus:ring-electric-600 ${
+        className={`h-[42px] w-full rounded-xl border px-3.5 py-2 text-sm text-slate-900 transition focus:outline-none focus:ring-2 focus:ring-electric-600 ${
           error ? "border-red-500" : "border-slate-300 bg-white"
         } ${className}`}
         {...props}
@@ -78,7 +78,7 @@ export function Textarea({
       <textarea
         id={id}
         aria-invalid={Boolean(error)}
-        className={`w-full rounded-lg border px-3.5 py-2.5 text-sm text-slate-900 transition focus:outline-none focus:ring-2 focus:ring-electric-600 ${
+        className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-900 transition focus:outline-none focus:ring-2 focus:ring-electric-600 ${
           error ? "border-red-500 bg-red-50/30" : "border-slate-300 bg-white"
         } ${className}`}
         {...props}

@@ -134,7 +134,7 @@ export function ClaimsPage() {
                       <div className="mt-3 flex flex-wrap gap-2">
                         <input
                           type="text"
-                          placeholder="Reason for independent appeal..."
+                          placeholder={t("claims.appealPlaceholder")}
                           value={appealReasonById[c.id] ?? ""}
                           onChange={(e) =>
                             setAppealReasonById((prev) => ({ ...prev, [c.id]: e.target.value }))
@@ -160,7 +160,7 @@ export function ClaimsPage() {
                             }
                           }}
                         >
-                          Submit Appeal
+                          {t("claims.submitAppeal")}
                         </Button>
                       </div>
                     )}
@@ -195,12 +195,12 @@ export function ClaimsPage() {
                       <div className="flex flex-wrap gap-2 pt-1">
                         {h.expected_releaser_id === user.id && (
                           <Button onClick={() => void handleConfirm(h.id, "release")}>
-                            Confirm Item Given / Released
+                            {t("claims.confirmRelease")}
                           </Button>
                         )}
                         {h.expected_recipient_id === user.id && (
                           <Button variant="secondary" onClick={() => void handleConfirm(h.id, "receipt")}>
-                            Confirm Item Received / Collected
+                            {t("claims.confirmReceipt")}
                           </Button>
                         )}
                       </div>
