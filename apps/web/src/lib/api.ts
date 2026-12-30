@@ -357,6 +357,18 @@ export function confirmHandoverReceipt(accessToken: string, handoverId: string):
   });
 }
 
+export function submitClaimAppeal(
+  accessToken: string,
+  claimId: string,
+  reason: string
+): Promise<{ id: string; claim_id: string; status: string }> {
+  return apiRequest<{ id: string; claim_id: string; status: string }>(`/claims/${claimId}/appeal`, {
+    method: "POST",
+    accessToken,
+    body: JSON.stringify({ reason }),
+  });
+}
+
 export interface ConversationItem {
   id: string;
   campus_id: string;

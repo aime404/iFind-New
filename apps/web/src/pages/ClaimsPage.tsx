@@ -7,6 +7,7 @@ import {
   confirmHandoverRelease,
   fetchMyClaims,
   fetchMyHandovers,
+  submitClaimAppeal,
   type ClaimItem,
   type HandoverItem,
 } from "../lib/api";
@@ -23,6 +24,8 @@ export function ClaimsPage() {
   const [handovers, setHandovers] = useState<HandoverItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [appealReasonById, setAppealReasonById] = useState<Record<string, string>>({});
+  const [appealSuccess, setAppealSuccess] = useState<string | null>(null);
 
   const loadData = useCallback(
     async (signal?: AbortSignal) => {
@@ -118,10 +121,45 @@ export function ClaimsPage() {
                     <p className="mt-2 text-xs text-slate-600">
                       Private evidence items: {c.evidence.length}
                     </p>
+                    {(c.status === "rejected" || c.status === "inconclusive_held" || c.status === "disputed") && (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <input
+                          type="text"
+                          placeholder="Reason for independent appeal..."
+                          value={appealReasonById[c.id] ?? ""}
+                          onChange={(e) =>
+                            setAppealReasonById((prev) => ({ ...prev, [c.id]: e.target.value }))
+                          }
+                          className="min-w-[200px] flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+                        />
+                        <Button
+                          variant="secondary"
+                          onClick={async () => {
+                            const reason = (appealReasonById[c.id] ?? "").trim();
+                            if (reason.length < 5) {
+                              setError("Appeal reason must be at least 5 characters.");
+                              return;
+                            }
+                            setError(null);
+                            setAppealSuccess(null);
+                            try {
+                              await submitClaimAppeal(accessToken, c.id, reason);
+                              setAppealReasonById((prev) => ({ ...prev, [c.id]: "" }));
+                              setAppealSuccess("Claim appeal submitted for independent Admin review.");
+                            } catch (err: unknown) {
+                              setError(err instanceof Error ? err.message : t("state.error"));
+                            }
+                          }}
+                        >
+                          Submit Appeal
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
             )}
+            {appealSuccess && <p className="text-xs font-semibold text-emerald-700">{appealSuccess}</p>}
           </Card>
 
           <Card className="space-y-3">
