@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Card, DataTable, StatusBadge } from "../components/ui/AdminPrimitives";
 import {
+  acknowledgeCustodyReceipt,
   adminLogin,
+  cancelAdminHandover,
   confirmAdminHandoverRelease,
   createCampus,
   decideAdminClaim,
@@ -28,6 +30,7 @@ import {
   grantCustodianAssignment,
   grantTempCustodyAuth,
   issueDisciplinaryAction,
+  placeLegalHold,
   registerCustodyIntake,
   reinstateAdminUser,
   releaseLegalHold,
@@ -480,6 +483,19 @@ export function CustodyConsolePage() {
                       Storage: {rec.storage_location} • Receiver Ack: {rec.receiver_acknowledgement_status} (
                       {rec.receiver_acknowledgement_method})
                     </p>
+                    {rec.receiver_acknowledgement_status === "pending_acknowledgement" && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void acknowledgeCustodyReceipt(token, rec.id).then(() =>
+                            loadCustody(token, overdueOnly)
+                          )
+                        }
+                        className="rounded bg-electric-600 px-2.5 py-1 text-xs font-semibold text-white"
+                      >
+                        Acknowledge Physical Receipt
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -513,6 +529,19 @@ export function CustodyConsolePage() {
                             className="rounded bg-emerald-600 px-2.5 py-1 font-semibold text-white"
                           >
                             Confirm Release
+                          </button>
+                        )}
+                        {ho.status !== "completed" && ho.status !== "cancelled" && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void cancelAdminHandover(token, ho.id, "Cancelled via Admin custody console").then(
+                                () => loadCustody(token, overdueOnly)
+                              )
+                            }
+                            className="rounded bg-rose-600 px-2.5 py-1 font-semibold text-white"
+                          >
+                            Cancel
                           </button>
                         )}
                       </div>
@@ -554,6 +583,15 @@ export function CampusPolicyPage() {
   const [discCampusId, setDiscCampusId] = useState("");
   const [discType, setDiscType] = useState<"warning" | "temporary_restriction" | "suspension" | "termination">("warning");
   const [discReason, setDiscReason] = useState("");
+  const [tempStaffId, setTempStaffId] = useState("");
+  const [tempCampusId, setTempCampusId] = useState("");
+  const [tempHours, setTempHours] = useState("24");
+  const [tempReason, setTempReason] = useState("");
+  const [lhCampusId, setLhCampusId] = useState("");
+  const [lhEntityType, setLhEntityType] = useState<"user" | "report" | "claim" | "custody_record" | "handover" | "conversation" | "message">("user");
+  const [lhEntityId, setLhEntityId] = useState("");
+  const [lhAuthority, setLhAuthority] = useState("");
+  const [lhReason, setLhReason] = useState("");
 
   const loadAll = useCallback(async (authToken: string, signal?: AbortSignal) => {
     try {
@@ -818,9 +856,66 @@ export function CampusPolicyPage() {
                     )}
                   </div>
                 ))}
-                {custUserId === "__unused__" && (
-                  <button type="button" onClick={() => void grantTempCustodyAuth(token, { staff_user_id: "", campus_id: "", effective_start_at: "", expires_at: "", grant_reason: "" })} />
-                )}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const start = new Date();
+                    const end = new Date(start.getTime() + Math.max(1, Number(tempHours) || 24) * 3600 * 1000);
+                    void grantTempCustodyAuth(token, {
+                      staff_user_id: tempStaffId.trim(),
+                      campus_id: tempCampusId.trim(),
+                      effective_start_at: start.toISOString(),
+                      expires_at: end.toISOString(),
+                      grant_reason: tempReason.trim(),
+                    })
+                      .then(() => {
+                        setTempStaffId("");
+                        setTempCampusId("");
+                        setTempReason("");
+                        return loadAll(token);
+                      })
+                      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Failed"));
+                  }}
+                  className="grid gap-2 md:grid-cols-5"
+                >
+                  <input
+                    type="text"
+                    placeholder="Staff User UUID"
+                    value={tempStaffId}
+                    onChange={(e) => setTempStaffId(e.target.value)}
+                    required
+                    className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Campus UUID"
+                    value={tempCampusId}
+                    onChange={(e) => setTempCampusId(e.target.value)}
+                    required
+                    className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    max={720}
+                    placeholder="Hours"
+                    value={tempHours}
+                    onChange={(e) => setTempHours(e.target.value)}
+                    required
+                    className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Authorization Reason"
+                    value={tempReason}
+                    onChange={(e) => setTempReason(e.target.value)}
+                    required
+                    className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                  />
+                  <button type="submit" className="rounded bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white">
+                    Grant Temp Auth
+                  </button>
+                </form>
               </div>
             </div>
 
@@ -1002,8 +1097,77 @@ export function CampusPolicyPage() {
               )}
             </div>
 
-            <div>
-              <h2 className="mb-2 text-sm font-bold text-slate-800">Legal Holds ({holds.length})</h2>
+            <div className="space-y-3">
+              <h2 className="text-sm font-bold text-slate-800">Legal Holds ({holds.length})</h2>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void placeLegalHold(token, {
+                    campus_id: lhCampusId.trim(),
+                    entity_type: lhEntityType,
+                    entity_id: lhEntityId.trim(),
+                    authority: lhAuthority.trim(),
+                    reason: lhReason.trim(),
+                    scope_description: `${lhEntityType} ${lhEntityId.trim()} preserved under legal hold`,
+                  })
+                    .then(() => {
+                      setLhCampusId("");
+                      setLhEntityId("");
+                      setLhAuthority("");
+                      setLhReason("");
+                      return loadAll(token);
+                    })
+                    .catch((err: unknown) => setError(err instanceof Error ? err.message : "Failed"));
+                }}
+                className="grid gap-2 md:grid-cols-6"
+              >
+                <input
+                  type="text"
+                  placeholder="Campus UUID"
+                  value={lhCampusId}
+                  onChange={(e) => setLhCampusId(e.target.value)}
+                  required
+                  className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                />
+                <select
+                  value={lhEntityType}
+                  onChange={(e) => setLhEntityType(e.target.value as typeof lhEntityType)}
+                  className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                >
+                  <option value="user">User</option>
+                  <option value="report">Report</option>
+                  <option value="claim">Claim</option>
+                  <option value="custody_record">Custody</option>
+                  <option value="handover">Handover</option>
+                </select>
+                <input
+                  type="text"
+                  placeholder="Target Entity UUID"
+                  value={lhEntityId}
+                  onChange={(e) => setLhEntityId(e.target.value)}
+                  required
+                  className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                />
+                <input
+                  type="text"
+                  placeholder="Authority"
+                  value={lhAuthority}
+                  onChange={(e) => setLhAuthority(e.target.value)}
+                  required
+                  className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                />
+                <input
+                  type="text"
+                  placeholder="Reason"
+                  value={lhReason}
+                  onChange={(e) => setLhReason(e.target.value)}
+                  required
+                  className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                />
+                <button type="submit" className="rounded bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white">
+                  Place Legal Hold
+                </button>
+              </form>
               {holds.length === 0 ? (
                 <p className="text-xs text-slate-500">No legal holds in campus scope.</p>
               ) : (

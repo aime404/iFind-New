@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useLocale } from "../i18n/LocaleContext";
 import { useAuth } from "../auth/AuthContext";
@@ -7,6 +7,8 @@ import {
   fetchConversations,
   fetchMessages,
   fetchNotifications,
+  getWsBaseUrl,
+  issueConversationWsTicket,
   markAllNotificationsRead,
   markConversationRead,
   markNotificationRead,
@@ -33,6 +35,8 @@ export function MessagesPage() {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [wsConnected, setWsConnected] = useState(false);
+  const wsRef = useRef<WebSocket | null>(null);
 
   const loadAll = useCallback(
     async (signal?: AbortSignal) => {
@@ -77,12 +81,57 @@ export function MessagesPage() {
     }
   };
 
+  useEffect(() => {
+    if (!accessToken || !selectedConv) {
+      setWsConnected(false);
+      return;
+    }
+    let cancelled = false;
+    let socket: WebSocket | null = null;
+
+    issueConversationWsTicket(accessToken, selectedConv.id)
+      .then(({ ticket }) => {
+        if (cancelled) return;
+        const wsUrl = `${getWsBaseUrl()}/api/v1/ws/conversations/${selectedConv.id}?ticket=${encodeURIComponent(ticket)}`;
+        socket = new WebSocket(wsUrl);
+        wsRef.current = socket;
+        socket.onopen = () => setWsConnected(true);
+        socket.onclose = () => setWsConnected(false);
+        socket.onerror = () => setWsConnected(false);
+        socket.onmessage = (evt) => {
+          try {
+            const parsed = JSON.parse(String(evt.data)) as { type?: string; data?: MessageItem };
+            if (parsed.type === "message" && parsed.data) {
+              const incoming = parsed.data;
+              setMessages((prev) => (prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming]));
+            }
+          } catch {
+            // Ignore malformed frame
+          }
+        };
+      })
+      .catch(() => setWsConnected(false));
+
+    return () => {
+      cancelled = true;
+      if (socket) socket.close();
+      wsRef.current = null;
+      setWsConnected(false);
+    };
+  }, [accessToken, selectedConv]);
+
   const handleSend = async (e: FormEvent) => {
     e.preventDefault();
     if (!accessToken || !selectedConv || !draft.trim()) return;
+    const text = draft.trim();
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ body: text }));
+      setDraft("");
+      return;
+    }
     try {
-      const msg = await sendMessage(accessToken, selectedConv.id, draft);
-      setMessages((prev) => [...prev, msg]);
+      const msg = await sendMessage(accessToken, selectedConv.id, text);
+      setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
       setDraft("");
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : t("state.error"));
@@ -156,7 +205,13 @@ export function MessagesPage() {
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-                <h2 className="text-lg font-bold text-slate-900">{selectedConv.other_participant_name}</h2>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-lg font-bold text-slate-900">{selectedConv.other_participant_name}</h2>
+                  <StatusBadge
+                    label={wsConnected ? "Live WebSocket" : "REST Sync"}
+                    tone={wsConnected ? "emerald" : "slate"}
+                  />
+                </div>
                 <Button
                   variant="secondary"
                   onClick={async () => {

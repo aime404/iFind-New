@@ -369,6 +369,50 @@ export function submitClaimAppeal(
   });
 }
 
+export function submitDisciplinaryAppeal(
+  accessToken: string,
+  disciplinaryActionId: string,
+  reason: string
+): Promise<{ id: string; decision: string }> {
+  return apiRequest<{ id: string; decision: string }>("/users/me/disciplinary-appeals", {
+    method: "POST",
+    accessToken,
+    body: JSON.stringify({ disciplinary_action_id: disciplinaryActionId, reason }),
+  });
+}
+
+export interface UploadSignature {
+  configured: boolean;
+  cloud_name: string | null;
+  api_key: string | null;
+  timestamp: number;
+  signature: string | null;
+  folder: string;
+}
+
+export function fetchUploadSignature(accessToken: string): Promise<UploadSignature> {
+  return apiRequest<UploadSignature>("/reports/upload-signature", {
+    method: "POST",
+    accessToken,
+  });
+}
+
+export function issueConversationWsTicket(
+  accessToken: string,
+  conversationId: string
+): Promise<{ ticket: string; expires_in_seconds: number }> {
+  return apiRequest<{ ticket: string; expires_in_seconds: number }>(
+    `/conversations/${conversationId}/ws-ticket`,
+    { method: "POST", accessToken }
+  );
+}
+
+export function getWsBaseUrl(): string {
+  const configured = import.meta.env.VITE_WS_BASE_URL as string | undefined;
+  if (configured) return configured.replace(/\/+$/, "");
+  return API_BASE_URL.replace(/^http/, "ws").replace(/\/api\/v1\/?$/, "");
+}
+
 export interface ConversationItem {
   id: string;
   campus_id: string;
@@ -378,6 +422,14 @@ export interface ConversationItem {
   unread_count: number;
   last_message_at: string | null;
   created_at: string;
+}
+
+export function createConversation(accessToken: string, reportId: string): Promise<ConversationItem> {
+  return apiRequest<ConversationItem>("/conversations", {
+    method: "POST",
+    accessToken,
+    body: JSON.stringify({ report_id: reportId }),
+  });
 }
 
 export interface MessageItem {

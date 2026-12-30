@@ -822,3 +822,75 @@ export async function decideDisciplinaryAppeal(
   if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
   return data as DisciplinaryAppealItem;
 }
+
+export async function acknowledgeCustodyReceipt(
+  accessToken: string,
+  custodyId: string
+): Promise<CustodyRecordItem> {
+  const res = await fetch(`${API_BASE_URL}/custody/${custodyId}/acknowledge-receipt`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ method: "staff_session_ack" }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data as CustodyRecordItem;
+}
+
+export async function cancelAdminHandover(
+  accessToken: string,
+  handoverId: string,
+  reason: string
+): Promise<unknown> {
+  const res = await fetch(`${API_BASE_URL}/handovers/${handoverId}/cancel`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ reason }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data;
+}
+
+export async function placeLegalHold(
+  accessToken: string,
+  payload: {
+    campus_id: string;
+    entity_type: "user" | "report" | "claim" | "custody_record" | "handover" | "conversation" | "message";
+    entity_id: string;
+    authority: string;
+    reason: string;
+    scope_description: string;
+  }
+): Promise<LegalHoldItem> {
+  const res = await fetch(`${API_BASE_URL}/admin/legal-holds`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      campus_id: payload.campus_id,
+      authority: payload.authority,
+      reason: payload.reason,
+      scope_description: payload.scope_description,
+      scope_targets: [
+        {
+          data_category: "account_auth",
+          entity_type: payload.entity_type,
+          entity_id: payload.entity_id,
+          expansion_mode: "include_children_and_assets",
+        },
+      ],
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? `Failed (${res.status})`);
+  return data as LegalHoldItem;
+}

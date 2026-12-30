@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import type { HealthResponse } from "@ifind/shared";
 import { useLocale } from "../i18n/LocaleContext";
 import { useAuth } from "../auth/AuthContext";
 import {
+  createConversation,
   fetchApiHealth,
   fetchCategories,
   fetchPublicReportDetail,
@@ -25,6 +26,7 @@ const PAGE_SIZE = 9;
 export function DiscoverPage() {
   const { t, locale } = useLocale();
   const { accessToken } = useAuth();
+  const navigate = useNavigate();
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [reports, setReports] = useState<ReportPublic[]>([]);
@@ -353,9 +355,26 @@ export function DiscoverPage() {
                     rows={3}
                     required
                   />
-                  <Button type="submit" disabled={claimDesc.trim().length < 3} className="w-full">
-                    Submit Private Claim
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="submit" disabled={claimDesc.trim().length < 3} className="flex-1">
+                      Submit Private Claim
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={async () => {
+                        setClaimErr(null);
+                        try {
+                          await createConversation(accessToken, selectedReport.id);
+                          navigate("/messages");
+                        } catch (err: unknown) {
+                          setClaimErr(err instanceof Error ? err.message : t("state.error"));
+                        }
+                      }}
+                    >
+                      Message Reporter
+                    </Button>
+                  </div>
                 </form>
               ) : (
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-600">

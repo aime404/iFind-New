@@ -7,6 +7,7 @@ import {
   createReport,
   fetchCampuses,
   fetchCategories,
+  fetchUploadSignature,
   type CampusItem,
   type CategoryItem,
 } from "../lib/api";
@@ -30,6 +31,7 @@ export function ReportPage() {
   const [approximateLocation, setApproximateLocation] = useState("");
   const [eventDate, setEventDate] = useState(() => new Date().toISOString().slice(0, 16));
   const [photoUrl, setPhotoUrl] = useState("");
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -237,9 +239,51 @@ export function ReportPage() {
           </div>
 
           <div className="space-y-3">
+            <label className="block text-xs font-semibold text-slate-700" htmlFor="report-photo-file">
+              Upload Item Photo (JPEG, PNG, WebP — Cloudinary Signed Upload)
+            </label>
+            <input
+              id="report-photo-file"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={uploadingPhoto}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file || !accessToken) return;
+                setUploadingPhoto(true);
+                setError(null);
+                try {
+                  const sig = await fetchUploadSignature(accessToken);
+                  if (!sig.configured || !sig.cloud_name || !sig.api_key || !sig.signature) {
+                    setError("Cloudinary upload is not configured in this environment. You may paste a validated HTTPS image URL below.");
+                    return;
+                  }
+                  const form = new FormData();
+                  form.append("file", file);
+                  form.append("api_key", sig.api_key);
+                  form.append("timestamp", String(sig.timestamp));
+                  form.append("signature", sig.signature);
+                  form.append("folder", sig.folder);
+                  const upRes = await fetch(`https://api.cloudinary.com/v1_1/${sig.cloud_name}/image/upload`, {
+                    method: "POST",
+                    body: form,
+                  });
+                  const upData = (await upRes.json()) as { secure_url?: string; error?: { message?: string } };
+                  if (!upRes.ok || !upData.secure_url) {
+                    throw new Error(upData.error?.message ?? "Cloudinary upload failed.");
+                  }
+                  setPhotoUrl(upData.secure_url);
+                } catch (err: unknown) {
+                  setError(err instanceof Error ? err.message : "Photo upload failed.");
+                } finally {
+                  setUploadingPhoto(false);
+                }
+              }}
+              className="block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-electric-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+            />
             <Input
               id="report-photo-url"
-              label="Public Photo URL (Optional — Cloudinary / Validated JPEG, PNG, WebP)"
+              label="Or Public Photo URL (Optional — Validated HTTPS Image)"
               type="url"
               value={photoUrl}
               onChange={(e) => setPhotoUrl(e.target.value)}

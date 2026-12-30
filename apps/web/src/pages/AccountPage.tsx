@@ -10,6 +10,7 @@ import {
   registerUser,
   requestAccountDeactivation,
   resendEmailVerification,
+  submitDisciplinaryAppeal,
   submitVerificationApplication,
   updateMyProfile,
   verifyEmailToken,
@@ -60,6 +61,9 @@ export function AccountPage() {
   const [instAppMsg, setInstAppMsg] = useState<string | null>(null);
   const [deactPassword, setDeactPassword] = useState("");
   const [deactMsg, setDeactMsg] = useState<string | null>(null);
+  const [discActionId, setDiscActionId] = useState("");
+  const [discAppealReason, setDiscAppealReason] = useState("");
+  const [discAppealMsg, setDiscAppealMsg] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -412,6 +416,56 @@ export function AccountPage() {
               </Button>
             </form>
           )}
+        </Card>
+
+        <Card className="space-y-3">
+          <h2 className="text-lg font-bold text-slate-900">Disciplinary Appeals</h2>
+          <p className="text-xs text-slate-600">
+            If you received a disciplinary notice, submit an appeal referencing the action ID for Admin review.
+          </p>
+          {discAppealMsg && <SuccessState message={discAppealMsg} />}
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setProfileError(null);
+              setDiscAppealMsg(null);
+              try {
+                const res = await submitDisciplinaryAppeal(
+                  accessToken,
+                  discActionId.trim(),
+                  discAppealReason.trim()
+                );
+                setDiscActionId("");
+                setDiscAppealReason("");
+                setDiscAppealMsg(`Disciplinary appeal submitted (ID: ${res.id}).`);
+              } catch (err: unknown) {
+                setProfileError(err instanceof Error ? err.message : t("state.error"));
+              }
+            }}
+            className="grid grid-cols-1 gap-3 md:grid-cols-3"
+          >
+            <Input
+              id="disc-action-id"
+              label="Disciplinary Action ID"
+              value={discActionId}
+              onChange={(e) => setDiscActionId(e.target.value)}
+              placeholder="UUID"
+              required
+            />
+            <Input
+              id="disc-appeal-reason"
+              label="Appeal Reason"
+              value={discAppealReason}
+              onChange={(e) => setDiscAppealReason(e.target.value)}
+              minLength={5}
+              required
+            />
+            <div className="flex items-end">
+              <Button type="submit" variant="secondary" className="w-full">
+                Submit Disciplinary Appeal
+              </Button>
+            </div>
+          </form>
         </Card>
       </div>
     );
