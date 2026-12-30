@@ -3,12 +3,14 @@ import { useLocale } from "../i18n/LocaleContext";
 import { useAuth } from "../auth/AuthContext";
 import {
   cancelAccountDeactivation,
+  confirmPasswordReset,
   fetchCampuses,
   fetchMyProfile,
   fetchMyReports,
   loginUser,
   registerUser,
   requestAccountDeactivation,
+  requestPasswordReset,
   resendEmailVerification,
   submitDisciplinaryAppeal,
   submitVerificationApplication,
@@ -34,6 +36,12 @@ export function AccountPage() {
   const [loginPassword, setLoginPassword] = useState("");
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loginBusy, setLoginBusy] = useState(false);
+  const [showReset, setShowReset] = useState(false);
+  const [resetEmail, setResetEmail] = useState("");
+  const [resetToken, setResetToken] = useState("");
+  const [resetNewPass, setResetNewPass] = useState("");
+  const [resetMsg, setResetMsg] = useState<string | null>(null);
+  const [resetErr, setResetErr] = useState<string | null>(null);
 
   const [regName, setRegName] = useState("");
   const [regRole, setRegRole] = useState<"student" | "staff">("student");
@@ -507,7 +515,82 @@ export function AccountPage() {
           <Button type="submit" className="w-full" disabled={loginBusy}>
             {loginBusy ? "Signing in..." : t("action.login")}
           </Button>
+          <button
+            type="button"
+            onClick={() => setShowReset((p) => !p)}
+            className="text-xs font-semibold text-electric-600 hover:underline"
+          >
+            {showReset ? "Hide Password Recovery" : "Forgot password?"}
+          </button>
         </form>
+        {showReset && (
+          <div className="mt-4 space-y-3 border-t border-slate-200 pt-4">
+            <h2 className="text-sm font-bold text-slate-900">Password Recovery</h2>
+            {resetErr && <ErrorState message={resetErr} />}
+            {resetMsg && <SuccessState message={resetMsg} />}
+            <div className="flex gap-2">
+              <div className="flex-1">
+                <Input
+                  id="reset-email"
+                  label="Registered Email"
+                  type="email"
+                  value={resetEmail}
+                  onChange={(e) => setResetEmail(e.target.value)}
+                />
+              </div>
+              <div className="flex items-end">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={async () => {
+                    setResetErr(null);
+                    setResetMsg(null);
+                    try {
+                      const res = await requestPasswordReset(resetEmail);
+                      setResetMsg(res.message);
+                    } catch (err: unknown) {
+                      setResetErr(err instanceof Error ? err.message : t("state.error"));
+                    }
+                  }}
+                >
+                  Send Token
+                </Button>
+              </div>
+            </div>
+            <Input
+              id="reset-token"
+              label="Reset Token"
+              value={resetToken}
+              onChange={(e) => setResetToken(e.target.value)}
+            />
+            <Input
+              id="reset-new-pass"
+              label="New Password (min 8 chars)"
+              type="password"
+              value={resetNewPass}
+              onChange={(e) => setResetNewPass(e.target.value)}
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              className="w-full"
+              onClick={async () => {
+                setResetErr(null);
+                setResetMsg(null);
+                try {
+                  const res = await confirmPasswordReset(resetToken, resetNewPass);
+                  setResetMsg(res.message);
+                  setResetToken("");
+                  setResetNewPass("");
+                } catch (err: unknown) {
+                  setResetErr(err instanceof Error ? err.message : t("state.error"));
+                }
+              }}
+            >
+              Reset Password
+            </Button>
+          </div>
+        )}
       </Card>
 
       <Card>

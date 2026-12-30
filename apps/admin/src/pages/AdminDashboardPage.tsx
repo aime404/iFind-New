@@ -226,32 +226,32 @@ export function AdminDashboardPage() {
                 Super Admin — Campus Breakdown ({overview.campuses.length})
               </h2>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full min-w-[680px] text-left text-xs">
                   <thead className="border-b border-slate-200 text-slate-500">
                     <tr>
-                      <th className="py-2 pr-3">Campus</th>
-                      <th className="py-2 pr-3">Status</th>
-                      <th className="py-2 pr-3">Active Reports</th>
-                      <th className="py-2 pr-3">Open Claims</th>
-                      <th className="py-2 pr-3">Custody</th>
-                      <th className="py-2 pr-3">Overdue</th>
-                      <th className="py-2">Active Admins</th>
+                      <th className="px-2 py-2">Campus</th>
+                      <th className="px-2 py-2">Status</th>
+                      <th className="px-2 py-2">Active Reports</th>
+                      <th className="px-2 py-2">Open Claims</th>
+                      <th className="px-2 py-2">Custody</th>
+                      <th className="px-2 py-2">Overdue</th>
+                      <th className="px-2 py-2">Active Admins</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {overview.campuses.map((c) => (
                       <tr key={c.campus_id}>
-                        <td className="py-2 pr-3 font-semibold text-slate-800">
+                        <td className="px-2 py-2 font-semibold text-slate-800">
                           {c.campus_code} — {c.campus_name}
                         </td>
-                        <td className="py-2 pr-3">
+                        <td className="px-2 py-2">
                           <StatusBadge label={c.is_active ? "Active" : "Inactive"} tone={c.is_active ? "emerald" : "amber"} />
                         </td>
-                        <td className="py-2 pr-3">{c.active_reports}</td>
-                        <td className="py-2 pr-3">{c.open_claims}</td>
-                        <td className="py-2 pr-3">{c.custody_inventory}</td>
-                        <td className="py-2 pr-3">{c.overdue_custody_items}</td>
-                        <td className="py-2">{c.active_admins}</td>
+                        <td className="px-2 py-2">{c.active_reports}</td>
+                        <td className="px-2 py-2">{c.open_claims}</td>
+                        <td className="px-2 py-2">{c.custody_inventory}</td>
+                        <td className="px-2 py-2">{c.overdue_custody_items}</td>
+                        <td className="px-2 py-2">{c.active_admins}</td>
                       </tr>
                     ))}
                   </tbody>

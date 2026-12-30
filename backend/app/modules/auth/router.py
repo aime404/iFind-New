@@ -12,6 +12,8 @@ from app.modules.auth.schemas import (
     EmailVerificationResult,
     LoginRequest,
     LogoutRequest,
+    PasswordResetConfirmRequest,
+    PasswordResetRequest,
     RefreshRequest,
     RegisterRequest,
     ResendVerificationRequest,
@@ -96,3 +98,23 @@ def resend_verification(
     )
     uow.commit()
     return {"status": "accepted"}
+
+
+@auth_router.post("/password-reset/request", status_code=status.HTTP_202_ACCEPTED)
+def request_password_reset(
+    payload: PasswordResetRequest,
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
+) -> dict[str, str]:
+    AuthService.request_password_reset(uow.session, email=str(payload.email))
+    uow.commit()
+    return {"message": "If the account exists, a password reset email has been queued."}
+
+
+@auth_router.post("/password-reset/confirm", status_code=status.HTTP_200_OK)
+def confirm_password_reset(
+    payload: PasswordResetConfirmRequest,
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
+) -> dict[str, str]:
+    AuthService.confirm_password_reset(uow.session, token=payload.token, new_password=payload.new_password)
+    uow.commit()
+    return {"message": "Password updated successfully. You may now sign in."}

@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, delete, select
+from sqlalchemy import create_engine, delete, select, text
 from sqlalchemy.orm import sessionmaker
 
 from app.core.config import get_settings
@@ -304,6 +304,35 @@ def test_competing_claims_inconclusive_after_hours_expiry_and_privacy(m6_engine)
                     headers={"Authorization": f"Bearer {c2_tok}"},
                 ).status_code
                 == 403
+            )
+
+            # 8. Password recovery request + confirm + login with new password
+            c1_email = f"m6c1-{uid}@unilak.ac.rw"
+            assert (
+                client.post("/api/v1/auth/password-reset/request", json={"email": c1_email}).status_code == 202
+            )
+            with SessionLocal() as db:
+                reset_tok = db.execute(
+                    text(
+                        "SELECT payload->>'verification_token' FROM background_jobs "
+                        "WHERE job_type = 'email_verification' AND payload->>'to_email' = :em "
+                        "AND payload->>'purpose' = 'password_reset' ORDER BY created_at DESC LIMIT 1"
+                    ),
+                    {"em": c1_email},
+                ).scalar_one()
+            assert (
+                client.post(
+                    "/api/v1/auth/password-reset/confirm",
+                    json={"token": reset_tok, "new_password": "NewStrongPass456!"},
+                ).status_code
+                == 200
+            )
+            assert (
+                client.post(
+                    "/api/v1/auth/login",
+                    json={"identifier_type": "email", "identifier": c1_email, "password": "NewStrongPass456!"},
+                ).status_code
+                == 200
             )
     finally:
         with SessionLocal() as db:

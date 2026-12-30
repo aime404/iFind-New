@@ -389,3 +389,69 @@ class AuthService:
                 entity_id=target_user_id,
                 actor_id=target_user_id,
             )
+
+    @staticmethod
+    def request_password_reset(db: Session, *, email: str) -> None:
+        norm = normalize_identifier("email", email)
+        ident = db.execute(
+            select(UserIdentifier).where(
+                UserIdentifier.identifier_type == "email",
+                UserIdentifier.identifier_normalized == norm,
+            )
+        ).scalar_one_or_none()
+        if ident is None:
+            return
+        user = db.execute(select(User).where(User.id == ident.user_id)).scalar_one_or_none()
+        if user is None or user.account_status in ("deactivated", "terminated"):
+            return
+        AuthService._issue_email_verification_token(
+            db,
+            user_id=user.id,
+            target_email=ident.identifier_normalized,
+            purpose="password_reset",
+        )
+        AuditService.record_event(
+            db,
+            action="PASSWORD_RESET_REQUESTED",
+            entity_type="user",
+            entity_id=user.id,
+            campus_id=user.primary_campus_id,
+            actor_id=user.id,
+        )
+
+    @staticmethod
+    def confirm_password_reset(db: Session, *, token: str, new_password: str) -> None:
+        now = utc_now()
+        token_hash = hash_refresh_token(token.strip())
+        token_row = db.execute(
+            select(EmailVerificationToken)
+            .where(
+                EmailVerificationToken.token_hash == token_hash,
+                EmailVerificationToken.token_purpose == "password_reset",
+            )
+            .with_for_update()
+        ).scalar_one_or_none()
+        if token_row is None:
+            raise ConflictError("Invalid password reset token.")
+        if token_row.used_at is not None or token_row.invalidated_at is not None:
+            raise ConflictError("Password reset token has already been used or invalidated.")
+        if token_row.expires_at <= now:
+            raise ConflictError("Password reset token has expired.")
+
+        user = db.execute(select(User).where(User.id == token_row.user_id).with_for_update()).scalar_one()
+        user.password_hash = hash_password(new_password)
+        token_row.used_at = now
+        db.execute(
+            update(UserSession)
+            .where(UserSession.user_id == user.id, UserSession.revoked_at.is_(None))
+            .values(revoked_at=now)
+        )
+        db.flush()
+        AuditService.record_event(
+            db,
+            action="PASSWORD_RESET_COMPLETED",
+            entity_type="user",
+            entity_id=user.id,
+            campus_id=user.primary_campus_id,
+            actor_id=user.id,
+        )
